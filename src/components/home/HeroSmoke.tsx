@@ -158,14 +158,18 @@ export function HeroSmoke() {
       ctx!.drawImage(work, 0, 0, canvas!.width, canvas!.height);
     }
 
+    // Un solo cuadro fijo (sin animación) si la persona pidió menos movimiento
+    // O si la pantalla es chica: el humo se recalcula ~15.000 veces por cuadro
+    // y en un celular eso, sumado al desenfoque del canvas, ocupaba el hilo
+    // principal (PageSpeed: "Minimiza el trabajo del hilo principal").
+    const estatico = reduce || window.matchMedia('(max-width: 767px)').matches;
+
     resizeCanvasBitmap();
-    if (reduce) {
-      drawFrame(0);
-    }
+    drawFrame(estatico ? 0 : performance.now());
 
     const resizeObserver = new ResizeObserver(() => {
       resizeCanvasBitmap();
-      if (reduce) drawFrame(0);
+      drawFrame(estatico ? 0 : performance.now());
     });
     resizeObserver.observe(canvas.parentElement ?? canvas);
 
@@ -178,15 +182,32 @@ export function HeroSmoke() {
     const onVisibilityChange = () => { isTabVisible = !document.hidden; };
     document.addEventListener('visibilitychange', onVisibilityChange);
 
-    if (!reduce) {
+    // En computadora el humo se anima a 30 cuadros por segundo (a simple vista
+    // es igual, de lento que evoluciona) y recién cuando el navegador queda
+    // libre, para no competir con el primer pintado ni la hidratación.
+    let cancelarInicio: () => void = () => {};
+    if (!estatico) {
+      const FRAME_MS = 1000 / 30;
+      let ultimo = 0;
       const loop = (t: number) => {
-        if (isVisible && isTabVisible) drawFrame(t);
+        if (isVisible && isTabVisible && t - ultimo >= FRAME_MS) {
+          ultimo = t;
+          drawFrame(t);
+        }
         rafId = requestAnimationFrame(loop);
       };
-      rafId = requestAnimationFrame(loop);
+      const iniciar = () => { rafId = requestAnimationFrame(loop); };
+      if (typeof window.requestIdleCallback === 'function') {
+        const id = window.requestIdleCallback(iniciar, { timeout: 2000 });
+        cancelarInicio = () => window.cancelIdleCallback(id);
+      } else {
+        const id = window.setTimeout(iniciar, 1200);
+        cancelarInicio = () => window.clearTimeout(id);
+      }
     }
 
     return () => {
+      cancelarInicio();
       cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       intersectionObserver.disconnect();

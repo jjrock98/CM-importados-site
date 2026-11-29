@@ -12,6 +12,7 @@ import { isMobileOrTabletViewport } from '@/lib/viewport';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/utils';
 import { BrandWordmark } from '@/components/common/BrandWordmark';
+import { IntentLink } from '@/components/common/IntentLink';
 
 const LINKS = [
   { href: '/',              label: 'Inicio'       },
@@ -101,7 +102,7 @@ export function Navbar() {
             {/* Carrito — badge navy con cantidad de packs.
                 En mobile/tablet (<768px) abre el panel en vez de navegar
                 directo a /carrito; en desktop se comporta como siempre. */}
-            <Link
+            <IntentLink
               href="/carrito"
               onClick={(e) => {
                 if (isMobileOrTabletViewport()) {
@@ -121,7 +122,7 @@ export function Navbar() {
                   {itemCount > 9 ? '9+' : itemCount}
                 </span>
               )}
-            </Link>
+            </IntentLink>
 
             {/* User */}
             {user ? (
@@ -157,9 +158,9 @@ export function Navbar() {
                 )}
               </div>
             ) : (
-              <Link href="/auth/login" className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-muted hover:bg-surface-2 transition-colors">
+              <IntentLink href="/auth/login" className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-muted hover:bg-surface-2 transition-colors">
                 <User size={14} /> Mi Cuenta
-              </Link>
+              </IntentLink>
             )}
 
             {/* Mobile menu toggle */}

@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import Image from 'next/image';
+import type { CSSProperties } from 'react';
 import { Suspense } from 'react';
 import { env } from '@/env';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ProductCard } from '@/components/products/ProductCard';
+import { IntentLink } from '@/components/common/IntentLink';
 import { AnimateIn, StaggerGrid, StaggerItem } from '@/components/common/AnimateIn';
 import { HeroDecor } from '@/components/home/HeroDecor';
 import { ScrollToAnchor } from '@/components/common/ScrollToAnchor';
@@ -13,30 +15,33 @@ import { ShoppingBag, Truck, Shield, Star, ArrowRight, MessageCircle } from 'luc
 
 export const metadata: Metadata = {
   title: 'Inicio – Venta mayorista por docena',
-  description: 'Indumentaria importada por docena cerrada. Talles y colores surtidos, envíos a todo el país.',
+  description: 'Indumentaria, sandalias y zuecos importadas por docena cerrada. Talles y colores surtidos, envíos a todo el país.',
   openGraph: {
-    siteName:    'L&L Importados',
+    siteName:    'MC Importados',
     locale:      'es_AR',
     type:        'website',
     url:         env.APP_URL,
-    title:       '🛍️ L&L Importados | Venta Mayorista de Indumentaria',
-    description: 'Venta por docena cerrada con talles y colores surtidos. El mejor precio por volumen en indumentaria. ¡Ingresá acá!',
+    title:       '🛍️ MC Importados | Venta Mayorista de Indumentaria y Calzado',
+    description: 'Venta por docena cerrada con talles y colores surtidos. El mejor precio por volumen en indumentaria, sandalias y zuecos. ¡Ingresá acá!',
     images: [{
       url:    `${env.APP_URL}/og-home.png?v=3`,
       width:  1200,
       height: 630,
-      alt:    'L&L Importados — Venta mayorista de indumentaria',
+      alt:    'MC Importados — Venta mayorista de indumentaria y calzado',
     }],
   },
   twitter: {
     card:        'summary_large_image',
-    title:       '🛍️ L&L Importados | Venta Mayorista de Indumentaria',
-    description: 'Venta por docena cerrada con talles y colores surtidos. El mejor precio por volumen en indumentaria.',
+    title:       '🛍️ MC Importados | Venta Mayorista de Indumentaria y Calzado',
+    description: 'Venta por docena cerrada con talles y colores surtidos. El mejor precio por volumen en indumentaria, sandalias y zuecos.',
     images:      [`${env.APP_URL}/og-home.png?v=3`],
   },
 };
 
 export const revalidate = 60;
+
+/** Retraso de la entrada CSS del hero (ver .hero-in en globals.css). */
+const heroDelay = (segundos: number) => ({ '--hero-delay': `${segundos}s` }) as CSSProperties;
 
 export default async function HomePage() {
   const admin = createAdminClient();
@@ -151,11 +156,11 @@ export default async function HomePage() {
         <HeroDecor hideBackgroundEffects />
 
         <div className="relative mx-auto max-w-7xl px-4 py-20 text-center sm:py-24">
-          <AnimateIn>
+          <div className="hero-in">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-3 py-1 text-xs font-medium tracking-wide text-white/70">
               Venta 100% mayorista · Envíos a toda Argentina
             </span>
-          </AnimateIn>
+          </div>
 
           {/* ✅ FIX LCP: este H1 es el elemento LCP de la home (confirmado
               en PageSpeed Insights). Antes vivía dentro de <AnimateIn>,
@@ -164,18 +169,23 @@ export default async function HomePage() {
               whileInView — eso agregaba ~2.9s de "retraso de renderizado
               de elementos" al LCP porque el texto quedaba invisible
               hasta que corría JS. Se renderiza estático (sin animación
-              de entrada) para que se pinte apenas llega el HTML. */}
+              de entrada) para que se pinte apenas llega el HTML.
+
+              REGLA: nada del hero (subtítulo, botones, vitrina) puede ir
+              dentro de un componente que parta de opacity:0 y dependa de JS.
+              Su entrada usa la clase CSS .hero-in (globals.css), que corre
+              desde el primer cuadro sin hidratar. Hay un test que lo cuida. */}
           <h1 className="mt-5 font-display text-3xl font-bold tracking-tight md:text-5xl">
-            Indumentaria importada, por docena cerrada
+            Calzado e indumentaria importada, por docena cerrada
           </h1>
 
-          <AnimateIn delay={0.16}>
+          <div className="hero-in" style={heroDelay(0.12)}>
             <p className="mt-4 text-lg text-white/80 max-w-xl mx-auto">
-              Pantalones, bermudas, chombas y muchos mas productos importados. Talles y colores surtidos, mejor precio por volumen.
+              Sandalias, zuecos, pantalones y bermudas. Talles y colores surtidos, mejor precio por volumen.
             </p>
-          </AnimateIn>
+          </div>
 
-          <AnimateIn delay={0.24} className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <div className="hero-in mt-8 flex flex-wrap items-center justify-center gap-3" style={heroDelay(0.2)}>
             <a
               href="#catalogo"
               className="group inline-flex items-center gap-2 rounded-lg bg-white px-6 py-2.5 font-semibold text-brand-800 transition-all hover:bg-white/90"
@@ -194,17 +204,17 @@ export default async function HomePage() {
                 <MessageCircle size={18} /> Consultar por WhatsApp
               </a>
             )}
-          </AnimateIn>
+          </div>
 
           {vitrina.length > 0 && (
-            <AnimateIn delay={0.32} className="mt-8">
+            <div className="hero-in mt-8" style={heroDelay(0.28)}>
               <p className="mb-3 text-xs font-medium uppercase tracking-wider text-white/60">
                 Algunos de nuestros productos
               </p>
               <ul className="flex items-center justify-center gap-3">
                 {vitrina.map((p, i) => (
                   <li key={p.id} className={i >= 4 ? 'hidden sm:block' : undefined}>
-                    <Link
+                    <IntentLink
                       href={`/productos/${p.slug}`}
                       aria-label={p.nombre}
                       title={p.nombre}
@@ -218,11 +228,11 @@ export default async function HomePage() {
                         sizes="64px"
                         className="h-14 w-14 object-cover sm:h-16 sm:w-16"
                       />
-                    </Link>
+                    </IntentLink>
                   </li>
                 ))}
               </ul>
-            </AnimateIn>
+            </div>
           )}
         </div>
 
@@ -238,7 +248,7 @@ export default async function HomePage() {
           {[
             { icon: Truck,       title: 'Envíos a todo el país',  desc: 'Coordinamos el envío con vos' },
             { icon: Shield,      title: 'Compra segura',          desc: 'Transferencia, efectivo o cuenta corriente' },
-            { icon: Star,        title: 'Indumentaria importada', desc: 'Buena relación precio-calidad' },
+            { icon: Star,        title: 'Calzado e indumentaria importada', desc: 'Buena relación precio-calidad' },
             { icon: ShoppingBag, title: 'Venta por docena',       desc: 'Talles y colores surtidos'  },
           ].map(({ icon: Icon, title, desc }) => (
             <StaggerItem key={title} className="group card-hover p-5 text-center">
