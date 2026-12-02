@@ -18,7 +18,14 @@ describe('splitBrandName', () => {
 describe('<BrandWordmark />', () => {
   it('muestra la sigla y el resto del nombre', () => {
     render(<BrandWordmark name="L&L importados" />);
-    expect(screen.getByText('L&L')).toBeInTheDocument();
+    const markEl = screen.getByText((_, element) => {
+      if (!element || element.textContent !== 'L&L') return false;
+      const childHasSameText = Array.from(element.children).some(
+        (child) => child.textContent === 'L&L',
+      );
+      return !childHasSameText;
+    });
+    expect(markEl).toBeInTheDocument();
     expect(screen.getByText('importados')).toBeInTheDocument();
   });
   it('con un nombre sin separar, lo muestra completo', () => {

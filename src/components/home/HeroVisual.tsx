@@ -54,18 +54,30 @@ export function HeroVisual({ hideBackgroundEffects = false }: { hideBackgroundEf
       {TAGS.map((tag, i) => (
         <m.div
           key={tag.label}
-          className="absolute hidden select-none items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-white/70 backdrop-blur-sm md:flex"
+          className="absolute hidden select-none items-center gap-1.5 rounded-full border border-white/15 bg-white/6 px-3 py-1.5 text-xs font-medium text-white/70 backdrop-blur-sm md:flex"
           style={{ top: tag.top, left: tag.left, ['--tilt' as string]: `${tag.tilt}deg` }}
-          initial={{ opacity: 0, y: 10 }}
+          // Una sola animación de `transform` (flotar + inclinación fija) en vez de
+          // dos (`y` y `rotate`): el navegador puede resolverla en el compositor
+          // (GPU) y no en el hilo principal. PageSpeed marcaba estos chips como
+          // "animaciones no compuestas" por tener dos animaciones sobre el mismo
+          // `transform`.
+          initial={{ opacity: 0, transform: `translateY(10px) rotate(${tag.tilt}deg)` }}
           animate={
             reduce
-              ? { opacity: 1, y: 0 }
-              : { opacity: 1, y: [0, -16, 0], rotate: tag.tilt }
+              ? { opacity: 1, transform: `translateY(0px) rotate(${tag.tilt}deg)` }
+              : {
+                  opacity: 1,
+                  transform: [
+                    `translateY(0px) rotate(${tag.tilt}deg)`,
+                    `translateY(-16px) rotate(${tag.tilt}deg)`,
+                    `translateY(0px) rotate(${tag.tilt}deg)`,
+                  ],
+                }
           }
           transition={
             reduce
               ? { duration: 0.5, delay: 0.3 + tag.delay }
-              : { opacity: { duration: 0.5, delay: 0.3 + tag.delay }, y: { duration: 7, repeat: Infinity, ease: 'easeInOut', delay: tag.delay } }
+              : { opacity: { duration: 0.5, delay: 0.3 + tag.delay }, transform: { duration: 7, repeat: Infinity, ease: 'easeInOut', delay: tag.delay } }
           }
         >
           <span className="h-1.5 w-1.5 rounded-full" style={{ background: DOTS[i % DOTS.length] }} />
