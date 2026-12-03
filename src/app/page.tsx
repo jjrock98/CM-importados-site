@@ -3,6 +3,7 @@ import Image from 'next/image';
 import type { CSSProperties } from 'react';
 import { Suspense } from 'react';
 import { env } from '@/env';
+import { getSiteInfo } from '@/lib/siteInfo';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ProductCard } from '@/components/products/ProductCard';
 import { IntentLink } from '@/components/common/IntentLink';
@@ -13,30 +14,36 @@ import type { Product } from '@/types';
 import type { Metadata } from 'next';
 import { ShoppingBag, Truck, Shield, Star, ArrowRight, MessageCircle } from 'lucide-react';
 
-export const metadata: Metadata = {
-  title: 'Inicio – Venta mayorista por docena',
-  description: 'Indumentaria, sandalias y zuecos importadas por docena cerrada. Talles y colores surtidos, envíos a todo el país.',
-  openGraph: {
-    siteName:    'MC Importados',
-    locale:      'es_AR',
-    type:        'website',
-    url:         env.APP_URL,
-    title:       '🛍️ MC Importados | Venta Mayorista de Indumentaria y Calzado',
-    description: 'Venta por docena cerrada con talles y colores surtidos. El mejor precio por volumen en indumentaria, sandalias y zuecos. ¡Ingresá acá!',
-    images: [{
-      url:    `${env.APP_URL}/og-home.png?v=3`,
-      width:  1200,
-      height: 630,
-      alt:    'MC Importados — Venta mayorista de indumentaria y calzado',
-    }],
-  },
-  twitter: {
-    card:        'summary_large_image',
-    title:       '🛍️ MC Importados | Venta Mayorista de Indumentaria y Calzado',
-    description: 'Venta por docena cerrada con talles y colores surtidos. El mejor precio por volumen en indumentaria, sandalias y zuecos.',
-    images:      [`${env.APP_URL}/og-home.png?v=3`],
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  // El nombre del negocio sale del panel (Configuración → Sitio → Nombre de la tienda).
+  const { tienda } = await getSiteInfo();
+  const titulo = `🛍️ ${tienda} | Venta Mayorista de Indumentaria y Calzado`;
+
+  return {
+    title: 'Inicio – Venta mayorista por docena',
+    description: 'Indumentaria, sandalias y zuecos importadas por docena cerrada. Talles y colores surtidos, envíos a todo el país.',
+    openGraph: {
+      siteName:    tienda,
+      locale:      'es_AR',
+      type:        'website',
+      url:         env.APP_URL,
+      title:       titulo,
+      description: 'Venta por docena cerrada con talles y colores surtidos. El mejor precio por volumen en indumentaria, sandalias y zuecos. ¡Ingresá acá!',
+      images: [{
+        url:    `${env.APP_URL}/og-home.png?v=3`,
+        width:  1200,
+        height: 630,
+        alt:    `${tienda} — Venta mayorista de indumentaria y calzado`,
+      }],
+    },
+    twitter: {
+      card:        'summary_large_image',
+      title:       titulo,
+      description: 'Venta por docena cerrada con talles y colores surtidos. El mejor precio por volumen en indumentaria, sandalias y zuecos.',
+      images:      [`${env.APP_URL}/og-home.png?v=3`],
+    },
+  };
+}
 
 export const revalidate = 60;
 
@@ -75,7 +82,7 @@ export default async function HomePage() {
   const contactInfo = rawContact as import('@/types').ContactInfo | null;
 
   const appUrl  = env.APP_URL;
-  const tienda  = process.env.NEXT_PUBLIC_TIENDA_NOMBRE ?? 'Mi Tienda';
+  const { tienda } = await getSiteInfo();
   const whatsapp = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER;
 
   // ── JSON-LD estructurado: LocalBusiness + WebSite ─────────────────────────
@@ -116,7 +123,7 @@ export default async function HomePage() {
   const webSiteJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
-    name: process.env.NEXT_PUBLIC_TIENDA_NOMBRE ?? 'Mi Tienda',
+    name: tienda,
     url: env.APP_URL,
     potentialAction: {
       '@type': 'SearchAction',

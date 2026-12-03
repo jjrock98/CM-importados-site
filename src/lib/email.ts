@@ -11,6 +11,7 @@ import {
   orderRefundedHtml,
   stockNotifyAdminHtml,
   reviewRequestHtml,
+  adminSecurityAlertHtml,
 } from './emails/templates';
 
 const FROM   = `${process.env.RESEND_FROM_NAME ?? 'Mi Tienda'} <${process.env.RESEND_FROM_EMAIL ?? 'noreply@mitienda.com'}>`;
@@ -126,5 +127,17 @@ export async function sendAdminOrderStatusEmail(order: Order, evento: string) {
     from: FROM, to: ADMIN,
     subject: `[Admin] ${evento} — Pedido #${order.id.slice(0,8).toUpperCase()}`,
     html: adminOrderNotificationHtml(order, evento),
+  });
+}
+
+/** Alerta al admin cuando cambian los datos bancarios (el cambio ya quedó guardado y auditado). */
+export async function sendAdminSecurityAlertEmail(
+  info: { tabla: string; campos: string[]; quien: string; ip: string | null },
+) {
+  if (!ADMIN) return;
+  return getResend().emails.send({
+    from: FROM, to: ADMIN,
+    subject: '🔐 Se modificaron los datos bancarios de la tienda',
+    html: adminSecurityAlertHtml(info.tabla, info.campos, info.quien, info.ip),
   });
 }

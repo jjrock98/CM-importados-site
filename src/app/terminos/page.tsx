@@ -1,14 +1,18 @@
 import type { Metadata } from 'next';
 import { env } from '@/env';
+import { getSiteInfo } from '@/lib/siteInfo';
 import { PageHero } from '@/components/common/PageHero';
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  // El nombre sale del panel (Configuración → Sitio → Nombre de la tienda).
+  const { tienda } = await getSiteInfo();
+  return {
   title:       'Términos y condiciones',
   description: 'Conocé nuestras políticas de venta exclusiva por packs de docena o media docena, validación de transferencias y cambios por fallas.',
   alternates:  { canonical: `${env.APP_URL}/terminos`, languages: { 'es-AR': `${env.APP_URL}/terminos`, 'x-default': `${env.APP_URL}/terminos` } },
   openGraph: {
-    siteName:    'L&L Importados',
+    siteName:    tienda,
     locale:      'es_AR',
-    title:       '📝 Términos y Condiciones | L&L Importados',
+    title:       `📝 Términos y Condiciones | ${tienda}`,
     description: 'Conocé nuestras políticas de venta por packs, validación de transferencias y cambios por fallas.',
     url:         `${env.APP_URL}/terminos`,
     type:        'website',
@@ -16,16 +20,17 @@ export const metadata: Metadata = {
       url:    `${env.APP_URL}/og-terminos.png?v=3`,
       width:  1200,
       height: 630,
-      alt:    'Términos y Condiciones — L&L Importados',
+      alt:    `Términos y Condiciones — ${tienda}`,
     }],
   },
   twitter: {
     card:        'summary_large_image',
-    title:       '📝 Términos y Condiciones | L&L Importados',
+    title:       `📝 Términos y Condiciones | ${tienda}`,
     description: 'Políticas de venta por packs, validación de transferencias y cambios por fallas.',
     images:      [`${env.APP_URL}/og-terminos.png?v=3`],
   },
 };
+}
 export default function TerminosPage() {
   return (
     <>

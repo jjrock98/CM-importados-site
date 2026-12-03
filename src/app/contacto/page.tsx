@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { env } from '@/env';
+import { getSiteInfo } from '@/lib/siteInfo';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ContactForm } from '@/components/common/ContactForm';
 import { PageHero } from '@/components/common/PageHero';
@@ -16,14 +17,17 @@ function TikTokIcon({ size = 16 }: { size?: number }) {
   );
 }
 
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  // El nombre sale del panel (Configuración → Sitio → Nombre de la tienda).
+  const { tienda } = await getSiteInfo();
+  return {
   title:       'Contacto',
   description: 'Escribinos por WhatsApp, email o el formulario de contacto. Te respondemos a la brevedad.',
   alternates:  { canonical: `${env.APP_URL}/contacto`, languages: { 'es-AR': `${env.APP_URL}/contacto`, 'x-default': `${env.APP_URL}/contacto` } },
   openGraph: {
-    siteName:    'L&L Importados',
+    siteName:    tienda,
     locale:      'es_AR',
-    title:       '📞 Contactanos | L&L Importados',
+    title:       `📞 Contactanos | ${tienda}`,
     description: '¿Tenés dudas con tu pedido? Escribinos acá o por WhatsApp al +54 11 2157-4004. Estamos para ayudarte a impulsar tu negocio.',
     url:         `${env.APP_URL}/contacto`,
     type:        'website',
@@ -31,16 +35,17 @@ export const metadata: Metadata = {
       url:    `${env.APP_URL}/og-contacto.png?v=3`,
       width:  1200,
       height: 630,
-      alt:    'Contactanos — L&L Importados',
+      alt:    `Contactanos — ${tienda}`,
     }],
   },
   twitter: {
     card:        'summary_large_image',
-    title:       '📞 Contactanos | L&L Importados',
+    title:       `📞 Contactanos | ${tienda}`,
     description: '¿Dudas con tu pedido? Escribinos por WhatsApp al +54 11 2157-4004. Estamos para ayudarte.',
     images:      [`${env.APP_URL}/og-contacto.png?v=3`],
   },
 };
+}
 export const revalidate = 300;
 
 export default async function ContactoPage() {

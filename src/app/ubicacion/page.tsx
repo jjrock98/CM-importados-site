@@ -7,32 +7,39 @@ import { preconnect, prefetchDNS } from 'react-dom';
 import type { LocationInfo } from '@/types';
 import type { Metadata } from 'next';
 import { env } from '@/env';
+import { getSiteInfo } from '@/lib/siteInfo';
 
-export const metadata: Metadata = {
-  title:       'Ubicación',
-  description: 'Encontrá cómo llegar a nuestro local, horarios de atención y videos de la zona.',
-  alternates:  { canonical: `${env.APP_URL}/ubicacion`, languages: { 'es-AR': `${env.APP_URL}/ubicacion`, 'x-default': `${env.APP_URL}/ubicacion` } },
-  openGraph: {
-    siteName:    'MC Importados',
-    locale:      'es_AR',
-    title:       '📍 Dónde Estamos | MC Importados',
-    description: 'Visitanos en Dr. Carlos Voss 1835, Ingeniero Budge. Atendemos Lunes, Miércoles y Sábados de 6:00 a 13:00 hs. ¡Mirá cómo llegar!',
-    url:         `${env.APP_URL}/ubicacion`,
-    type:        'website',
-    images: [{
-      url:    `${env.APP_URL}/og-ubicacion.png?v=3`,
-      width:  1200,
-      height: 630,
-      alt:    'Cómo llegar — MC Importados',
-    }],
-  },
-  twitter: {
-    card:        'summary_large_image',
-    title:       '📍 Dónde Estamos | MC Importados',
-    description: 'Visitanos en Dr. Carlos Voss 1835, Ingeniero Budge. Lunes, Miércoles y Sábados de 6:00 a 13:00 hs.',
-    images:      [`${env.APP_URL}/og-ubicacion.png?v=3`],
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  // Nombre, dirección y horario salen del panel (Configuración → Sitio / Contacto).
+  const { tienda, direccion, horario } = await getSiteInfo();
+
+  const dondeYCuando = [
+    direccion ? `Visitanos en ${direccion}.` : null,
+    horario   ? `Atendemos ${horario}.`      : null,
+  ].filter(Boolean).join(' ');
+  const description = (dondeYCuando
+    ? `${dondeYCuando} ¡Mirá cómo llegar!`
+    : 'Encontrá cómo llegar a nuestro local, horarios de atención y videos de la zona.'
+  ).slice(0, 200);
+  const title = `📍 Dónde Estamos | ${tienda}`;
+  const imagen = `${env.APP_URL}/og-ubicacion.png?v=3`;
+
+  return {
+    title: 'Ubicación',
+    description,
+    alternates: { canonical: `${env.APP_URL}/ubicacion`, languages: { 'es-AR': `${env.APP_URL}/ubicacion`, 'x-default': `${env.APP_URL}/ubicacion` } },
+    openGraph: {
+      siteName: tienda,
+      locale:   'es_AR',
+      title,
+      description,
+      url:      `${env.APP_URL}/ubicacion`,
+      type:     'website',
+      images:   [{ url: imagen, width: 1200, height: 630, alt: `Cómo llegar — ${tienda}` }],
+    },
+    twitter: { card: 'summary_large_image', title, description, images: [imagen] },
+  };
+}
 export const revalidate = 300;
 
 export default async function UbicacionPage() {

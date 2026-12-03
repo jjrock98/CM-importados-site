@@ -452,3 +452,28 @@ export function orderRefundedHtml(order: Order, refundAmount?: number): string {
 <tr><td style="background:#fff;padding:36px 32px;border-radius:0 0 12px 12px;">${body}</td></tr>
 </table></td></tr></table></body></html>`;
 }
+
+// ─── Alerta de seguridad al admin: cambio en configuración sensible ──────────
+
+export function adminSecurityAlertHtml(tabla: string, campos: string[], quien: string, ip: string | null): string {
+  const BRAND_COLOR = '#2c4270';
+  const TIENDA = process.env.NEXT_PUBLIC_TIENDA_NOMBRE ?? 'Mi Tienda';
+  const cuando = new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' });
+  const body = `
+    <h1 style="margin:0 0 8px;font-size:22px;font-weight:800;color:#111827;">Se modificaron los datos bancarios</h1>
+    <p style="margin:0 0 20px;color:#6b7280;font-size:14px;">Si fuiste vos, no tenés que hacer nada. Si no reconocés este cambio, cambiá tu contraseña y revisá los datos de transferencia en el panel de inmediato.</p>
+    <table width="100%" style="margin-bottom:20px;font-size:14px;">
+      <tr><td style="padding:6px 0;color:#6b7280;">Sección</td><td style="font-weight:600;">${esc(tabla)}</td></tr>
+      <tr><td style="padding:6px 0;color:#6b7280;">Campos</td><td style="font-weight:600;">${esc(campos.join(', '))}</td></tr>
+      <tr><td style="padding:6px 0;color:#6b7280;">Cuenta</td><td style="font-weight:600;">${esc(quien)}</td></tr>
+      <tr><td style="padding:6px 0;color:#6b7280;">IP</td><td style="font-weight:600;">${esc(ip ?? 'no disponible')}</td></tr>
+      <tr><td style="padding:6px 0;color:#6b7280;">Fecha</td><td style="font-weight:600;">${esc(cuando)}</td></tr>
+    </table>`;
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Cambio en datos bancarios</title></head>
+<body style="margin:0;padding:0;background:#f4f4f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f4;padding:32px 0;"><tr><td align="center">
+<table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;">
+<tr><td style="background:${BRAND_COLOR};border-radius:12px 12px 0 0;padding:28px 32px;text-align:center;"><p style="margin:0;color:#fff;font-size:22px;font-weight:800;">[Seguridad] ${esc(TIENDA)}</p></td></tr>
+<tr><td style="background:#fff;padding:36px 32px;border-radius:0 0 12px 12px;">${body}</td></tr>
+</table></td></tr></table></body></html>`;
+}

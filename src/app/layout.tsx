@@ -24,6 +24,7 @@ import { VisitTracker } from '@/components/common/VisitTracker';
 import { BackToTop } from '@/components/common/BackToTop';
 import { createPublicClient } from '@/lib/supabase/public';
 import { env } from '@/env';
+import { getSiteInfo } from '@/lib/siteInfo';
 import type { ContactInfo } from '@/types';
 import './globals.css';
 
@@ -35,10 +36,12 @@ const playfair = Playfair_Display({ subsets: ['latin'], variable: '--font-displa
 // ver el comentario en src/env.ts sobre el bug de doble barra que esto
 // evita.
 const appUrl = env.APP_URL || 'https://localhost:3000';
-const tienda = process.env.NEXT_PUBLIC_TIENDA_NOMBRE || 'Mi Tienda';
 const fbAppId = process.env.NEXT_PUBLIC_FB_APP_ID;
 
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  // Nombre de la tienda: se edita desde el panel (Configuración → Sitio).
+  const { tienda } = await getSiteInfo();
+  return {
   // ── Básico ────────────────────────────────────────────────────────────────
   title: {
     default:  tienda,
@@ -117,6 +120,7 @@ export const metadata: Metadata = {
     shortcut:   '/favicon.ico?v=2',
   },
 };
+}
 
 export const viewport: Viewport = {
   width:           'device-width',

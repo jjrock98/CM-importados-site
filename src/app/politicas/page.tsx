@@ -1,14 +1,18 @@
 import type { Metadata } from 'next';
 import { env } from '@/env';
+import { getSiteInfo } from '@/lib/siteInfo';
 import { PageHero } from '@/components/common/PageHero';
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  // El nombre sale del panel (Configuración → Sitio → Nombre de la tienda).
+  const { tienda } = await getSiteInfo();
+  return {
   title:       'Políticas de privacidad',
   description: 'Conocé cómo protegemos tus datos de registro, comprobantes de pago y el uso seguro de cookies esenciales en nuestra tienda.',
   alternates:  { canonical: `${env.APP_URL}/politicas`, languages: { 'es-AR': `${env.APP_URL}/politicas`, 'x-default': `${env.APP_URL}/politicas` } },
   openGraph: {
-    siteName:    'L&L Importados',
+    siteName:    tienda,
     locale:      'es_AR',
-    title:       '🔒 Políticas de Privacidad | L&L Importados',
+    title:       `🔒 Políticas de Privacidad | ${tienda}`,
     description: 'Conocé cómo protegemos tus datos de registro, comprobantes de pago y el uso de cookies esenciales.',
     url:         `${env.APP_URL}/politicas`,
     type:        'website',
@@ -16,16 +20,17 @@ export const metadata: Metadata = {
       url:    `${env.APP_URL}/og-politicas.png?v=3`,
       width:  1200,
       height: 630,
-      alt:    'Políticas de Privacidad — L&L Importados',
+      alt:    `Políticas de Privacidad — ${tienda}`,
     }],
   },
   twitter: {
     card:        'summary_large_image',
-    title:       '🔒 Políticas de Privacidad | L&L Importados',
+    title:       `🔒 Políticas de Privacidad | ${tienda}`,
     description: 'Cómo protegemos tus datos de registro, comprobantes de pago y el uso de cookies.',
     images:      [`${env.APP_URL}/og-politicas.png?v=3`],
   },
 };
+}
 export default function PoliticasPage() {
   return (
     <>

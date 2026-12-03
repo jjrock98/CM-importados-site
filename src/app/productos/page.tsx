@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { unstable_cache } from 'next/cache';
 import { env } from '@/env';
+import { getSiteInfo } from '@/lib/siteInfo';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ProductFilters } from '@/components/products/ProductFilters';
 import { PageHero } from '@/components/common/PageHero';
@@ -10,14 +11,17 @@ import type { Product } from '@/types';
 import type { Metadata } from 'next';
 import { ShoppingBag } from 'lucide-react';
 
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  // El nombre sale del panel (Configuración → Sitio → Nombre de la tienda).
+  const { tienda } = await getSiteInfo();
+  return {
   title:       'Productos',
   description: 'Catálogo completo: indumentaria importada por docena cerrada. Talles y colores surtidos.',
   alternates:  { canonical: `${env.APP_URL}/productos`, languages: { 'es-AR': `${env.APP_URL}/productos`, 'x-default': `${env.APP_URL}/productos` } },
   openGraph: {
-    siteName:    'L&L Importados',
+    siteName:    tienda,
     locale:      'es_AR',
-    title:       '🔥 Catálogo Mayorista | L&L Importados',
+    title:       `🔥 Catálogo Mayorista | ${tienda}`,
     description: 'Indumentaria importada por docena cerrada. Mirá los ingresos de Nike, Luofu, Adidas y marcas urbanas.',
     url:         `${env.APP_URL}/productos`,
     type:        'website',
@@ -25,16 +29,17 @@ export const metadata: Metadata = {
       url:    `${env.APP_URL}/og-productos.png?v=3`,
       width:  1200,
       height: 630,
-      alt:    'Catálogo Mayorista — L&L Importados',
+      alt:    `Catálogo Mayorista — ${tienda}`,
     }],
   },
   twitter: {
     card:        'summary_large_image',
-    title:       '🔥 Catálogo Mayorista | L&L Importados',
+    title:       `🔥 Catálogo Mayorista | ${tienda}`,
     description: 'Indumentaria importada por docena cerrada. Mirá los ingresos de Nike, Luofu, Adidas y marcas urbanas.',
     images:      [`${env.APP_URL}/og-productos.png?v=3`],
   },
 };
+}
 
 export const revalidate = 60;
 
