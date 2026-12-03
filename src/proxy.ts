@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { updateSession } from '@/lib/supabase/middleware';
 import { createServerClient } from '@supabase/ssr';
 import { rateLimit } from '@/lib/rateLimit';
-import { adminCsp } from '@/lib/csp';
+import { buildCspHeaders, isStrictRoute } from '@/lib/csp';
 
 const PROFILE_REQUIRED_ROUTES = ['/mis-pedidos', '/wishlist'];
 // ✅ /checkout no requiere perfil completo — invitados llenan los datos en el form
@@ -10,12 +10,21 @@ const AUTH_REQUIRED_ROUTES    = ['/mis-pedidos', '/wishlist', '/completar-perfil
 // ✅ /checkout NO requiere login — permite compra como invitado
 const ADMIN_ROUTES             = ['/admin'];
 
-// CSP estricta con nonce para las PÁGINAS de /admin (ver src/lib/csp.js).
-//   'report-only' (default): el navegador solo avisa en la consola qué
+// CSP estricta con nonce para el panel /admin y las páginas con datos personales
+// o de pago (lista en src/lib/csp.js → STRICT_ROUTES). Un <script> inyectado por
+// un XSS no tiene el nonce y el navegador no lo ejecuta.
+//   'report-only' (default): el navegador solo avisa (a /api/csp-report) qué
 //                  bloquearía; no rompe nada. Usarlo unos días.
 //   'enforce':     la política se aplica de verdad.
 //   'off':         desactivada.
-const ADMIN_CSP_MODE = process.env.ADMIN_CSP_MODE ?? 'report-only';
+// ADMIN_CSP_MODE se sigue aceptando como nombre anterior de STRICT_CSP_MODE.
+const STRICT_CSP_MODE = process.env.STRICT_CSP_MODE ?? process.env.ADMIN_CSP_MODE ?? 'report-only';
+
+// Trusted Types (contra XSS basado en DOM) en TODAS las páginas. Mismos modos.
+// En report-only se muestrea una parte de las visitas (TRUSTED_TYPES_SAMPLE,
+// 0 a 1, default 0.05) para no llenar de reportes el contador de Upstash.
+const TRUSTED_TYPES_MODE   = process.env.TRUSTED_TYPES_MODE ?? 'report-only';
+const TRUSTED_TYPES_SAMPLE = Math.min(1, Math.max(0, Number(process.env.TRUSTED_TYPES_SAMPLE ?? 0.05) || 0));
 
 // ✅ NUEVO: timeout de inactividad implementado acá, a nivel app.
 // Originalmente la idea era usar Authentication → Sessions → "Tiempo de
@@ -250,28 +259,27 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // ── CSP con nonce para las páginas de admin ──────────────────────────────
+  // ── CSP: estricta con nonce en rutas sensibles + Trusted Types ───────────
   // Next.js lee el nonce del header CSP de la REQUEST y se lo pone solo a sus
   // scripts, por eso va en request.headers (antes de updateSession, que crea
   // la respuesta con esos headers) y no solo en la respuesta.
-  let adminCspHeader: { name: string; value: string } | null = null;
-  if (
-    ADMIN_CSP_MODE !== 'off' &&
-    !pathname.startsWith('/api/') &&
-    ADMIN_ROUTES.some((r) => pathname.startsWith(r))
-  ) {
-    const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
-    const value = adminCsp(nonce);
-    request.headers.set('x-nonce', nonce);
-    request.headers.set('content-security-policy', value);
-    adminCspHeader = {
-      name: ADMIN_CSP_MODE === 'enforce'
-        ? 'Content-Security-Policy'
-        : 'Content-Security-Policy-Report-Only',
-      // report-uri: el navegador avisa a /api/csp-report qué bloquearía.
-      // Va solo en el header de la RESPUESTA; el de la request (arriba) queda sin él.
-      value: `${value}; report-uri /api/csp-report`,
-    };
+  let cspResponseHeaders: { name: string; value: string }[] = [];
+  if (!pathname.startsWith('/api/')) {
+    const strictRoute = isStrictRoute(pathname);
+    const ttMode = TRUSTED_TYPES_MODE === 'report-only' && Math.random() >= TRUSTED_TYPES_SAMPLE
+      ? 'off'
+      : TRUSTED_TYPES_MODE;
+    const nonce = strictRoute && STRICT_CSP_MODE !== 'off'
+      ? Buffer.from(crypto.randomUUID()).toString('base64')
+      : '';
+    const { requestPolicy, headers } = buildCspHeaders({
+      strictRoute, nonce, strictMode: STRICT_CSP_MODE, ttMode,
+    });
+    if (requestPolicy) {
+      request.headers.set('x-nonce', nonce);
+      request.headers.set('content-security-policy', requestPolicy);
+    }
+    cspResponseHeaders = headers;
   }
 
   const { supabaseResponse, user, supabase } = await updateSession(request);
@@ -359,7 +367,7 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  if (adminCspHeader) supabaseResponse.headers.set(adminCspHeader.name, adminCspHeader.value);
+  for (const h of cspResponseHeaders) supabaseResponse.headers.set(h.name, h.value);
   return supabaseResponse;
 }
 

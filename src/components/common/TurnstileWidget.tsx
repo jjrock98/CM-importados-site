@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef } from 'react';
+import { trustedScriptUrl } from '@/lib/trustedTypes';
 
 // Tipado mínimo del script global que carga Cloudflare — no hay paquete
 // oficial de tipos para esto, así que se declara lo que se usa.
@@ -33,7 +34,7 @@ function loadScriptOnce(): Promise<void> {
   if (scriptPromise) return scriptPromise;
   scriptPromise = new Promise((resolve, reject) => {
     const script = document.createElement('script');
-    script.src = SCRIPT_SRC;
+    script.src = trustedScriptUrl(SCRIPT_SRC);
     script.async = true;
     script.defer = true;
     script.onload = () => resolve();

@@ -18,7 +18,11 @@ export interface CspViolation {
   source: string;
 }
 
-const KEYWORDS = new Set(['inline', 'eval', 'wasm-eval', 'data', 'blob', 'self', 'about']);
+const KEYWORDS = new Set([
+  'inline', 'eval', 'wasm-eval', 'data', 'blob', 'self', 'about',
+  // Trusted Types: el navegador manda estas palabras en vez de una URL.
+  'trusted-types-sink', 'trusted-types-policy',
+]);
 const MAX_REPORTS_PER_REQUEST = 10;
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -98,6 +102,11 @@ export function parseCspReports(text: string): CspViolation[] {
     }
   }
   return out.slice(0, MAX_REPORTS_PER_REQUEST);
+}
+
+/** Zona de la tienda donde pasó: el panel /admin o el resto del sitio. */
+export function violationScope(v: CspViolation): 'admin' | 'store' {
+  return v.page.startsWith('/admin') ? 'admin' : 'store';
 }
 
 /** Clave de agrupación: mismo problema = mismo contador. */

@@ -11,10 +11,16 @@
  *    inline de Next, Pixel, Clarity y el widget de Tawk; sacarlos obliga a
  *    renderizar TODAS las páginas de forma dinámica, y eso mata el
  *    caché/ISR de la tienda).
- *  - Admin: nonce por request + 'strict-dynamic'. Un <script> inyectado por
- *    un XSS no tiene el nonce, así que el navegador no lo ejecuta. Las
- *    páginas de admin ya son dinámicas (dependen de la sesión), así que acá
- *    el nonce no cuesta nada.
+ *  - Estricta (admin y páginas con datos personales o de pago): nonce por
+ *    request + 'strict-dynamic'. Un <script> inyectado por un XSS no tiene el
+ *    nonce, así que el navegador no lo ejecuta. Esas páginas ya dependen de
+ *    la sesión, así que acá el nonce no cuesta caché; el catálogo público
+ *    sigue estático (ver STRICT_ROUTES).
+ *
+ * Trusted Types (mitigación de XSS basado en DOM): `require-trusted-types-for
+ * 'script'` hace que el navegador rechace asignar strings a los "sinks"
+ * peligrosos (innerHTML, script.src, eval…) salvo que pasen por una política.
+ * Se despliega primero en modo report-only (ver buildCspHeaders).
  */
 
 const isDev = process.env.NODE_ENV !== 'production';
@@ -32,7 +38,7 @@ const SCRIPT_HOSTS = [
   'https://www.gstatic.com',
 ];
 
-function buildCsp(scriptSrc) {
+function buildCsp(scriptSrc, extra = []) {
   return [
     "default-src 'self'",
     `script-src ${scriptSrc}`,
@@ -52,6 +58,10 @@ function buildCsp(scriptSrc) {
     // Nadie embebe este sitio en un iframe (los únicos <iframe> de la app son
     // YouTube y Google Maps, de salida). Reemplaza al viejo X-Frame-Options.
     "frame-ancestors 'none'",
+    "manifest-src 'self'",
+    // Todo se pide por HTTPS (el sitio ya manda HSTS). En desarrollo (http://localhost) no.
+    ...(isDev ? [] : ['upgrade-insecure-requests']),
+    ...extra,
   ].join('; ');
 }
 
@@ -60,11 +70,75 @@ function storefrontCsp() {
   return buildCsp(`'self' 'unsafe-eval' 'unsafe-inline' ${SCRIPT_HOSTS.join(' ')}`);
 }
 
-/** Política estricta con nonce para las páginas de /admin (la arma proxy.ts). */
-function adminCsp(nonce) {
+/**
+ * Política estricta con nonce (la arma proxy.ts por request).
+ * `script-src-attr 'none'` además prohíbe los manejadores inline (onclick="…"),
+ * un vector clásico de XSS que React no usa.
+ */
+function strictCsp(nonce) {
   // En desarrollo, React/Next necesitan eval para el refresco en caliente.
   const dev = isDev ? " 'unsafe-eval'" : '';
-  return buildCsp(`'self' 'nonce-${nonce}' 'strict-dynamic'${dev}`);
+  return buildCsp(`'self' 'nonce-${nonce}' 'strict-dynamic'${dev}`, ["script-src-attr 'none'"]);
 }
 
-module.exports = { storefrontCsp, adminCsp };
+/** Alias histórico: el panel /admin fue la primera ruta con política estricta. */
+const adminCsp = strictCsp;
+
+/**
+ * Rutas con datos personales, sesión o pago: un XSS acá es lo más grave
+ * (roba sesión, comprobantes, datos de entrega). Se protegen con la política
+ * estricta. El catálogo público queda con la política de la tienda para no
+ * perder el caché estático/ISR (el nonce obliga a renderizar en cada pedido).
+ */
+const STRICT_ROUTES = [
+  '/admin', '/auth', '/checkout', '/carrito', '/perfil', '/completar-perfil',
+  '/mis-pedidos', '/wishlist', '/seguimiento', '/pedido-confirmado',
+  '/subir-comprobante', '/pago',
+];
+
+function isStrictRoute(pathname) {
+  return STRICT_ROUTES.some((r) => pathname === r || pathname.startsWith(`${r}/`));
+}
+
+const TRUSTED_TYPES_DIRECTIVE = "require-trusted-types-for 'script'";
+
+/**
+ * Arma los headers CSP de una página (lo usa proxy.ts).
+ *
+ *  strictMode / ttMode: 'off' | 'report-only' | 'enforce'.
+ *   - report-only: el navegador NO bloquea; avisa a /api/csp-report.
+ *   - enforce: se aplica de verdad.
+ *
+ * Devuelve:
+ *  - requestPolicy: política con nonce que hay que poner en el header de la
+ *    REQUEST (Next.js lee de ahí el nonce para sus scripts), o null.
+ *  - headers: headers de la RESPUESTA.
+ */
+function buildCspHeaders({ strictRoute, nonce, strictMode, ttMode }) {
+  const enforce = [];
+  const report = [];
+  let requestPolicy = null;
+
+  if (strictRoute && strictMode !== 'off') {
+    requestPolicy = strictCsp(nonce);
+    (strictMode === 'enforce' ? enforce : report).push(requestPolicy);
+  }
+  if (ttMode === 'enforce') enforce.push(TRUSTED_TYPES_DIRECTIVE);
+  else if (ttMode === 'report-only') report.push(TRUSTED_TYPES_DIRECTIVE);
+
+  const headers = [];
+  if (enforce.length) headers.push({ name: 'Content-Security-Policy', value: enforce.join('; ') });
+  if (report.length) {
+    headers.push({
+      name: 'Content-Security-Policy-Report-Only',
+      value: `${report.join('; ')}; report-uri /api/csp-report`,
+    });
+  }
+  return { requestPolicy, headers };
+}
+
+module.exports = {
+  storefrontCsp, strictCsp, adminCsp,
+  STRICT_ROUTES, isStrictRoute,
+  TRUSTED_TYPES_DIRECTIVE, buildCspHeaders,
+};

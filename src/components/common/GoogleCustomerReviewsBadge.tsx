@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { useCookieConsentStore } from '@/hooks/useCookieConsent';
+import { trustedScriptUrl } from '@/lib/trustedTypes';
 
 const MERCHANT_ID = Number(process.env.NEXT_PUBLIC_GOOGLE_MERCHANT_ID || 5877644903);
 const EXCLUDED_PREFIXES = ['/admin', '/auth', '/api', '/pedido-confirmado', '/seguimiento', '/mis-pedidos', '/checkout'];
@@ -28,7 +29,7 @@ export function GoogleCustomerReviewsBadge() {
     if (!enabled || document.getElementById('merchantWidgetScript')) return;
     const s = document.createElement('script');
     s.id = 'merchantWidgetScript';
-    s.src = 'https://www.gstatic.com/shopping/merchant/merchantwidget.js';
+    s.src = trustedScriptUrl('https://www.gstatic.com/shopping/merchant/merchantwidget.js');
     s.defer = true;
     s.addEventListener('load', () => window.merchantwidget?.start({ merchant_id: MERCHANT_ID }));
     document.body.appendChild(s);

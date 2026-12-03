@@ -1,6 +1,7 @@
 'use client';
 import { useEffect } from 'react';
 import { useCookieConsentStore } from '@/hooks/useCookieConsent';
+import { trustedScriptUrl } from '@/lib/trustedTypes';
 
 // ID de la cuenta de Merchant Center (no es un secreto).
 const MERCHANT_ID = Number(process.env.NEXT_PUBLIC_GOOGLE_MERCHANT_ID || 5877644903);
@@ -67,7 +68,7 @@ export function GoogleCustomerReviewsOptIn({ orderId, email }: { orderId: string
 
         window.renderOptIn = render;
         const s = document.createElement('script');
-        s.src = 'https://apis.google.com/js/platform.js?onload=renderOptIn';
+        s.src = trustedScriptUrl('https://apis.google.com/js/platform.js?onload=renderOptIn');
         s.async = true;
         s.defer = true;
         document.body.appendChild(s);

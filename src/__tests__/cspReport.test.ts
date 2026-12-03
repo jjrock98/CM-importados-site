@@ -1,4 +1,4 @@
-import { parseCspReports, normalizeBlocked, normalizePage, violationField } from '@/lib/cspReport';
+import { parseCspReports, normalizeBlocked, normalizePage, violationField, violationScope } from '@/lib/cspReport';
 
 describe('cspReport', () => {
   it('normaliza lo bloqueado: palabras clave tal cual, URLs solo con el origen', () => {
@@ -41,5 +41,25 @@ describe('cspReport', () => {
     expect(parseCspReports('no es json')).toEqual([]);
     expect(parseCspReports('{"otra":1}')).toEqual([]);
     expect(parseCspReports('[1,2,3]')).toEqual([]);
+  });
+
+  it('reconoce las violaciones de Trusted Types y no guarda el fragmento de código', () => {
+    const text = JSON.stringify({ 'csp-report': {
+      'effective-directive': 'require-trusted-types-for',
+      'blocked-uri': 'trusted-types-sink',
+      'document-uri': 'https://tienda.test/productos',
+      'source-file': 'https://tienda.test/_next/static/chunks/app.js',
+      'line-number': 12,
+      sample: 'Element innerHTML|<img src=x onerror=...',
+    } });
+    const [v] = parseCspReports(text);
+    expect(v.directive).toBe('require-trusted-types-for');
+    expect(v.blocked).toBe('trusted-types-sink');
+    expect(JSON.stringify(v)).not.toContain('innerHTML');
+  });
+
+  it('separa las violaciones del panel de las del resto del sitio', () => {
+    expect(violationScope({ directive: 'x', blocked: 'inline', page: '/admin/pedidos', source: '' })).toBe('admin');
+    expect(violationScope({ directive: 'x', blocked: 'inline', page: '/checkout', source: '' })).toBe('store');
   });
 });

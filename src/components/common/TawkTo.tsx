@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useNearPageBottom } from '@/hooks/useNearPageBottom';
 import { useHideWhileScrolling } from '@/hooks/useHideWhileScrolling';
 import { useCookieConsentStore } from '@/hooks/useCookieConsent';
+import { trustedScriptUrl } from '@/lib/trustedTypes';
 
 declare global {
   interface Window {
@@ -49,7 +50,7 @@ export function TawkTo() {
     const inject = () => {
       script = document.createElement('script');
       script.async = true;
-      script.src = `https://embed.tawk.to/${propertyId}/${widgetId}`;
+      script.src = trustedScriptUrl(`https://embed.tawk.to/${encodeURIComponent(propertyId)}/${encodeURIComponent(widgetId)}`);
       script.charset = 'UTF-8';
       // Sin atributo `crossorigin`: con él el navegador exige el encabezado CORS
       // (Access-Control-Allow-Origin) y, si el servidor de Tawk no lo manda (por
