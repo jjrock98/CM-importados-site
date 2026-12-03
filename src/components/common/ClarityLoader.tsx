@@ -18,15 +18,15 @@ const EXCLUDED_PREFIXES = [
 /**
  * Microsoft Clarity (mapas de calor + grabaciones de sesión).
  * Mismo criterio que FacebookPixelLoader: solo se monta si el visitante
- * eligió "Aceptar todo" en el banner de cookies. Si no hay ID, no
+ * permitió las cookies de analítica en el banner. Si no hay ID, no
  * renderiza nada.
  */
 export function ClarityLoader() {
-  const status = useCookieConsentStore((s) => s.status);
+  const analytics = useCookieConsentStore((s) => s.analytics);
   const pathname = usePathname() ?? '';
 
   if (!CLARITY_PROJECT_ID) return null;
-  if (status !== 'accepted') return null;
+  if (!analytics) return null;
   if (EXCLUDED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return null;
 
   return (

@@ -16,13 +16,13 @@ declare global {
  * Apagada por defecto: mientras no haya reseñas suficientes, Google muestra
  * "No hay puntuaciones disponibles", que en un sitio se ve mal. Para
  * encenderla: NEXT_PUBLIC_GCR_BADGE=true en Vercel + redeploy.
- * Solo con "Aceptar todo" en el banner de cookies (carga código de Google).
+ * Solo con las cookies de marketing permitidas (carga código de Google).
  */
 export function GoogleCustomerReviewsBadge() {
-  const status = useCookieConsentStore((s) => s.status);
+  const marketing = useCookieConsentStore((s) => s.marketing);
   const pathname = usePathname() ?? '';
   const excluded = EXCLUDED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
-  const enabled = process.env.NEXT_PUBLIC_GCR_BADGE === 'true' && status === 'accepted' && !excluded;
+  const enabled = process.env.NEXT_PUBLIC_GCR_BADGE === 'true' && marketing && !excluded;
 
   useEffect(() => {
     if (!enabled || document.getElementById('merchantWidgetScript')) return;

@@ -20,20 +20,20 @@ declare global {
 
 /**
  * Google Analytics 4. Mismo criterio que FacebookPixelLoader y ClarityLoader:
- * solo se monta si el visitante eligió "Aceptar todo" en el banner de cookies.
+ * solo se monta si el visitante permitió las cookies de analítica.
  *
  * Los page_view se mandan a mano (send_page_view: false) con la URL SIN query
  * string: /pedido-confirmado lleva el email del cliente en la URL y no puede
  * viajar a Google Analytics.
  */
 export function GoogleAnalytics() {
-  const status = useCookieConsentStore((s) => s.status);
+  const analytics = useCookieConsentStore((s) => s.analytics);
   const pathname = usePathname() ?? '';
 
   const excluded = EXCLUDED_PREFIXES.some(
     (p) => pathname === p || pathname.startsWith(`${p}/`),
   );
-  const enabled = !!GA_ID && status === 'accepted' && !excluded;
+  const enabled = !!GA_ID && analytics && !excluded;
 
   useEffect(() => {
     if (!enabled) return;

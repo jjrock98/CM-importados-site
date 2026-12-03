@@ -14,10 +14,10 @@ import { useCookieConsentStore } from '@/hooks/useCookieConsent';
  * eligió nada, este componente no renderiza nada — cero tracking.
  */
 export function FacebookPixelLoader() {
-  const status = useCookieConsentStore((s) => s.status);
+  const marketing = useCookieConsentStore((s) => s.marketing);
   const pixelId = process.env.NEXT_PUBLIC_FB_PIXEL_ID;
 
-  if (!pixelId || status !== 'accepted') return null;
+  if (!pixelId || !marketing) return null;
 
   return (
     <Script id="fb-pixel" strategy="afterInteractive">

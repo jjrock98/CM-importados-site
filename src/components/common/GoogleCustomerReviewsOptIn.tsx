@@ -23,8 +23,7 @@ declare global {
  * aceptación y recién ahí el cliente decide si quiere recibir la encuesta.
  *
  * Reglas que respeta:
- *  - Solo con consentimiento "Aceptar todo" (mismo criterio que GA, Pixel
- *    y Clarity): el email del cliente viaja a Google.
+ *  - Solo con las cookies de marketing permitidas (mismo criterio que el Pixel): el email del cliente viaja a Google.
  *  - /pedido-confirmado recibe orderId y email por la URL, y cualquiera
  *    puede escribir una URL a mano. Antes de mostrar nada se verifica con
  *    /api/seguimiento (que exige que pedido y email coincidan) para que
@@ -32,10 +31,10 @@ declare global {
  *  - No se invita en pedidos cancelados.
  */
 export function GoogleCustomerReviewsOptIn({ orderId, email }: { orderId: string; email: string }) {
-  const status = useCookieConsentStore((s) => s.status);
+  const marketing = useCookieConsentStore((s) => s.marketing);
 
   useEffect(() => {
-    if (status !== 'accepted' || !orderId || !email) return;
+    if (!marketing || !orderId || !email) return;
     let cancelled = false;
 
     (async () => {
@@ -78,7 +77,7 @@ export function GoogleCustomerReviewsOptIn({ orderId, email }: { orderId: string
     })();
 
     return () => { cancelled = true; };
-  }, [status, orderId, email]);
+  }, [marketing, orderId, email]);
 
   return null;
 }

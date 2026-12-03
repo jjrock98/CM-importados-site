@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { useNearPageBottom } from '@/hooks/useNearPageBottom';
 import { useHideWhileScrolling } from '@/hooks/useHideWhileScrolling';
+import { useCookieConsentStore } from '@/hooks/useCookieConsent';
 
 declare global {
   interface Window {
@@ -19,6 +20,9 @@ export function TawkTo() {
   const propertyId = process.env.NEXT_PUBLIC_TAWKTO_PROPERTY_ID;
   const widgetId   = process.env.NEXT_PUBLIC_TAWKTO_WIDGET_ID ?? 'default';
   const pathname = usePathname();
+  // El chat instala un identificador de visitante (cookies __tawk*): solo se
+  // carga si el visitante permitió la categoría "Chat en vivo" del banner.
+  const chatAllowed = useCookieConsentStore((s) => s.chat);
   // El panel de admin (/admin/*) tiene tablas con acciones (editar/borrar)
   // pegadas al borde derecho, y este widget se inyecta con un z-index muy
   // alto en esa misma esquina — tapaba filas enteras en mobile.
@@ -39,7 +43,7 @@ export function TawkTo() {
   // milisegundos — el chat sigue apareciendo enseguida — pero deja de
   // sumar al conteo de "trabajo del hilo principal" del reporte.
   useEffect(() => {
-    if (!propertyId || isAdmin) return;
+    if (!propertyId || isAdmin || !chatAllowed) return;
 
     let script: HTMLScriptElement | null = null;
     const inject = () => {
@@ -65,7 +69,7 @@ export function TawkTo() {
       if (script) document.head.removeChild(script);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [propertyId, widgetId]);
+  }, [propertyId, widgetId, chatAllowed]);
 
   // Igual que el botón de WhatsApp: se oculta cerca del footer para no
   // tapar sus enlaces en mobile, y reaparece al alejarse. El tamaño y la

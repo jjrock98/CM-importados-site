@@ -6,6 +6,7 @@ import { StaggerGrid, StaggerItem } from '@/components/common/AnimateIn';
 import type { ContactInfo } from '@/types';
 import { BrandWordmark } from '@/components/common/BrandWordmark';
 import { GuestOrderTrackingLink } from '@/components/common/GuestOrderTrackingLink';
+import { CookieSettingsLink } from '@/components/common/CookieSettingsLink';
 
 interface Props {
   contactInfo: ContactInfo | null;
@@ -72,6 +73,8 @@ export function Footer({ contactInfo }: Props) {
               ))}
               {/* Solo para invitados: quien tiene cuenta usa /mis-pedidos */}
               <GuestOrderTrackingLink />
+              {/* Cambiar o retirar el consentimiento de cookies */}
+              <CookieSettingsLink />
             </ul>
           </StaggerItem>
 

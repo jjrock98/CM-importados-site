@@ -45,7 +45,8 @@ export function WhatsAppGroupPopup() {
   const [dismissedAt, setDismissedAt] = useLocalStorage<number | null>(STORAGE_KEY, null);
   const [converted, setConverted]     = useLocalStorage<boolean>(CONVERTED_KEY, false);
 
-  const consentStatus = useCookieConsentStore((s) => s.status);
+  const consentReady   = useCookieConsentStore((s) => s.ready);
+  const consentDecided = useCookieConsentStore((s) => s.decided);
 
   const [isOpen, setIsOpen] = useState(false);
   const [hasMounted, setHasMounted] = useState(false);
@@ -77,7 +78,7 @@ export function WhatsAppGroupPopup() {
 
   useEffect(() => {
     if (!groupLink || !hasMounted) return;
-    if (consentStatus === 'unknown') return; // primero que resuelva el banner de cookies
+    if (!consentReady || !consentDecided) return; // primero que resuelva el banner de cookies
     if (!hasInteracted) return;
     if (isExcludedRoute(pathname)) return;
     if (converted) return; // ya se unió una vez — no lo molestamos más
@@ -89,7 +90,7 @@ export function WhatsAppGroupPopup() {
 
     const timer = setTimeout(() => setIsOpen(true), SHOW_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [groupLink, hasMounted, pathname, converted, dismissedAt, consentStatus, hasInteracted]);
+  }, [groupLink, hasMounted, pathname, converted, dismissedAt, consentReady, consentDecided, hasInteracted]);
 
   // Cerrar con Escape + bloquear scroll de fondo mientras está abierto
   // (mismo patrón que CartDrawer.tsx)
@@ -118,7 +119,7 @@ export function WhatsAppGroupPopup() {
   if (!groupLink || !isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Unite a nuestro grupo de WhatsApp">
+    <div className="fixed inset-0 z-110 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Unite a nuestro grupo de WhatsApp">
       {/* Backdrop */}
       <div onClick={handleClose} className="absolute inset-0 bg-black/60 animate-fade-in" />
 
