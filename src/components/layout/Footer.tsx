@@ -5,6 +5,7 @@ import { InstagramIcon, FacebookIcon } from '@/components/common/BrandIcons';
 import { StaggerGrid, StaggerItem } from '@/components/common/AnimateIn';
 import type { ContactInfo } from '@/types';
 import { BrandWordmark } from '@/components/common/BrandWordmark';
+import { GuestOrderTrackingLink } from '@/components/common/GuestOrderTrackingLink';
 
 interface Props {
   contactInfo: ContactInfo | null;
@@ -69,6 +70,8 @@ export function Footer({ contactInfo }: Props) {
                   </Link>
                 </li>
               ))}
+              {/* Solo para invitados: quien tiene cuenta usa /mis-pedidos */}
+              <GuestOrderTrackingLink />
             </ul>
           </StaggerItem>
 

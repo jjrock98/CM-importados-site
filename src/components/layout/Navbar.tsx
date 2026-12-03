@@ -41,7 +41,13 @@ export function Navbar() {
   useEffect(() => setMounted(true), []);
   const itemCount = useCartStore((s) => s.itemCount);
   const openCartDrawer = useCartDrawerStore((s) => s.open);
-  const { user, profile, isAdmin, signOut } = useAuth({ revalidateOnNavigate: true });
+  const { user, profile, isAdmin, signOut, loading } = useAuth({ revalidateOnNavigate: true });
+
+  // "Seguimiento de pedido" solo para invitados: quien tiene cuenta ve sus
+  // pedidos en /mis-pedidos (menú de usuario).
+  const links = !loading && !user
+    ? [...LINKS, { href: '/seguimiento', label: 'Seguimiento de pedido' }]
+    : LINKS;
 
   return (
     <header className="sticky top-0 z-50 bg-surface">
@@ -178,7 +184,7 @@ export function Navbar() {
       {/* ── Fila de navegación ── */}
       <nav className="hidden md:block border-b border-border bg-surface-2/60">
         <ul className="mx-auto flex max-w-7xl items-center gap-6 px-4 py-2.5">
-          {LINKS.map(({ href, label }) => (
+          {links.map(({ href, label }) => (
             <li key={href}>
               <Link href={href} className={cn(
                 'text-sm font-medium transition-colors hover:text-brand-600',
@@ -199,7 +205,7 @@ export function Navbar() {
           </div>
 
           <ul className="mt-3 space-y-1">
-            {LINKS.map(({ href, label }) => (
+            {links.map(({ href, label }) => (
               <li key={href}>
                 <Link href={href}
                   className="block rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-surface-2"
