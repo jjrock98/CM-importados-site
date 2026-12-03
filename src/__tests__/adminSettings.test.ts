@@ -31,6 +31,12 @@ describe('adminSettings: validación del panel', () => {
     expect(locationSchema.safeParse({ mapa_iframe_url: ok }).success).toBe(true);
     expect(locationSchema.safeParse({ mapa_iframe_url: 'https://evil.com/maps/embed?x' }).success).toBe(false);
     expect(locationSchema.safeParse({ mapa_iframe_url: '<iframe src="x">' }).success).toBe(false);
+    // Pegar el código completo de Google Maps, o la URL con restos de la etiqueta, extrae solo la URL
+    const embed = 'https://www.google.com/maps/embed?pb=!1m18!2sL%26L%20IMPORTADOS!5e1';
+    const conRestos = embed + '" width="600" height="450" style="border:0;" allowfullscreen="" loading="lazy';
+    expect(locationSchema.parse({ mapa_iframe_url: conRestos }).mapa_iframe_url).toBe(embed);
+    expect(locationSchema.parse({ mapa_iframe_url: `<iframe src="${embed}" width="600"></iframe>` }).mapa_iframe_url).toBe(embed);
+    expect(locationSchema.safeParse({ mapa_iframe_url: '<iframe src="https://evil.com/x"></iframe>' }).success).toBe(false);
     expect(locationSchema.safeParse({ video1_url: 'https://youtu.be/abc123' }).success).toBe(true);
     expect(locationSchema.safeParse({ video1_url: 'https://vimeo.com/1' }).success).toBe(false);
   });

@@ -65,10 +65,25 @@ export const contactSchema = z.strictObject({
   direccion: linea(200),
 });
 
+
+/**
+ * Google Maps entrega el código completo (<iframe src="URL" width=… ></iframe>).
+ * Si se pega todo eso, o la URL con restos de la etiqueta pegados al final
+ * (" width="600" …), se extrae solo la URL. La validación estricta se hace después.
+ */
+export function limpiarUrlMapa(v: unknown): unknown {
+  if (typeof v !== 'string') return v;
+  const texto = v.trim();
+  const desdeSrc = texto.match(/src\s*=\s*["']([^"']+)["']/i);
+  if (desdeSrc) return desdeSrc[1].trim();
+  const corte = texto.search(/["'\s<>]/);
+  return corte > 0 ? texto.slice(0, corte) : texto;
+}
+
 // ── location_info ────────────────────────────────────────────────────────────
 const YT = /^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i;
 export const locationSchema = z.strictObject({
-  mapa_iframe_url: urlHttps(/^https:\/\/www\.google\.com\/maps\/embed\?/i, 'El mapa tiene que ser la URL de "Insertar mapa" de Google Maps (https://www.google.com/maps/embed?…), solo la URL, sin <iframe>'),
+  mapa_iframe_url: z.preprocess(limpiarUrlMapa, urlHttps(/^https:\/\/www\.google\.com\/maps\/embed\?/i, 'El mapa tiene que ser la URL de "Insertar mapa" de Google Maps (https://www.google.com/maps/embed?…), solo la URL, sin <iframe>')),
   descripcion:     texto(600),
   video1_url:      urlHttps(YT, 'Video 1: tiene que ser un enlace de YouTube'),
   video1_titulo:   linea(100),
