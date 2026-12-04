@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import { Suspense } from 'react';
 import { Inter, Playfair_Display } from 'next/font/google';
-import { ThemeProvider } from 'next-themes';
+import { ThemeProvider } from '@/components/common/ThemeProvider';
+import { THEME_INIT_SCRIPT } from '@/lib/themeInit';
 import { Toaster } from 'react-hot-toast';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/next';
@@ -165,13 +166,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           que es el método soportado y seguro para hidratación con
           scripts de terceros (no se declara dentro de <head> a mano). */}
       <body className="min-h-screen bg-surface text-foreground antialiased">
+        {/* Tema claro/oscuro antes de pintar (sin parpadeo). Script fijo: la CSP
+            estricta lo permite por su hash (src/lib/themeInit.js), no por nonce. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         {/* fb:app_id no es un campo soportado por openGraph en la Metadata
             API de Next.js (se descarta en silencio si se lo pone ahí).
             Un <meta> suelto acá se "eleva" solo al <head> del documento
             sin declarar un <head> JSX propio, así que no reintroduce el
             problema de hidratación que se documentó arriba. */}
         {fbAppId && <meta property="fb:app_id" content={fbAppId} />}
-        <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
+        <ThemeProvider>
           <MotionProvider>
             <PageProgress />
             <FacebookHashCleanup />

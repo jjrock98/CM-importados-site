@@ -27,7 +27,13 @@ const MAX_REPORTS_PER_REQUEST = 10;
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 
-export function normalizeBlocked(raw: unknown): string {
+/**
+ * `selfOrigin` es el origen de la página que reporta: si lo bloqueado es del
+ * propio sitio se conserva la ruta (sin query), para poder saber QUÉ archivo era.
+ * Los nombres con hash de compilación se colapsan (/_next/static/chunks/:h.js).
+ * Lo de terceros sigue reducido al origen: su ruta puede traer tokens.
+ */
+export function normalizeBlocked(raw: unknown, selfOrigin?: string): string {
   const v = str(raw).trim();
   if (!v) return 'unknown';
   if (KEYWORDS.has(v)) return v;
@@ -35,10 +41,18 @@ export function normalizeBlocked(raw: unknown): string {
     const u = new URL(v);
     if (u.protocol === 'data:') return 'data';
     if (u.protocol === 'blob:') return 'blob';
-    return u.origin.slice(0, 100); // sin path ni query: pueden traer tokens
+    if (selfOrigin && u.origin === selfOrigin) {
+      const path = u.pathname.replace(/[0-9a-f]{10,}|[A-Za-z0-9_-]{16,}/g, ':h');
+      return `${u.origin}${path}`.slice(0, 100);
+    }
+    return u.origin.slice(0, 100); // de terceros: sin path ni query, pueden traer tokens
   } catch {
     return 'unknown';
   }
+}
+
+function originOf(raw: unknown): string | undefined {
+  try { return new URL(str(raw)).origin; } catch { return undefined; }
 }
 
 export function normalizePage(raw: unknown): string {
@@ -85,7 +99,7 @@ export function parseCspReports(text: string): CspViolation[] {
     const r = data['csp-report'];
     out.push({
       directive: normalizeDirective(r['effective-directive'] ?? r['violated-directive']),
-      blocked:   normalizeBlocked(r['blocked-uri']),
+      blocked:   normalizeBlocked(r['blocked-uri'], originOf(r['document-uri'])),
       page:      normalizePage(r['document-uri']),
       source:    normalizeSource(r['source-file'], r['line-number']),
     });
@@ -95,7 +109,7 @@ export function parseCspReports(text: string): CspViolation[] {
       const b = item.body;
       out.push({
         directive: normalizeDirective(b.effectiveDirective ?? b.violatedDirective),
-        blocked:   normalizeBlocked(b.blockedURL),
+        blocked:   normalizeBlocked(b.blockedURL, originOf(b.documentURL)),
         page:      normalizePage(b.documentURL),
         source:    normalizeSource(b.sourceFile, b.lineNumber),
       });

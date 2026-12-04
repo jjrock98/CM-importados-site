@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { SearchAutocomplete } from '@/components/layout/SearchAutocomplete';
 import { ShoppingCart, Heart, Menu, X, User, Sun, Moon } from 'lucide-react';
-import { useTheme } from 'next-themes';
+import { useTheme } from '@/components/common/ThemeProvider';
 import { useCartStore } from '@/hooks/useCart';
 import { useCartDrawerStore } from '@/hooks/useCartDrawer';
 import { isMobileOrTabletViewport } from '@/lib/viewport';

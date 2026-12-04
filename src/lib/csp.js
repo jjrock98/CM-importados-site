@@ -23,6 +23,7 @@
  * Se despliega primero en modo report-only (ver buildCspHeaders).
  */
 
+const { THEME_INIT_HASH } = require('./themeInit');
 const isDev = process.env.NODE_ENV !== 'production';
 
 const SCRIPT_HOSTS = [
@@ -38,6 +39,23 @@ const SCRIPT_HOSTS = [
   'https://www.gstatic.com',
 ];
 
+/**
+ * Dominio hermano del sitio (con/sin www). 'self' solo cubre el host exacto:
+ * si alguna imagen está guardada con la otra variante (https://mc-importados.shop
+ * vs https://www.mc-importados.shop) el navegador la bloquea. Los reportes de
+ * CSP mostraron justamente eso en /carrito.
+ */
+function siblingOrigin() {
+  try {
+    const u = new URL(process.env.NEXT_PUBLIC_APP_URL || '');
+    if (u.protocol !== 'https:') return '';
+    const host = u.hostname.startsWith('www.') ? u.hostname.slice(4) : `www.${u.hostname}`;
+    return `https://${host}`;
+  } catch {
+    return '';
+  }
+}
+
 function buildCsp(scriptSrc, extra = []) {
   return [
     "default-src 'self'",
@@ -47,7 +65,7 @@ function buildCsp(scriptSrc, extra = []) {
     // el <head> del documento principal, no dentro de su iframe: sin estos
     // orígenes los íconos del chat se ven como cuadrados vacíos.
     "font-src 'self' https://fonts.gstatic.com https://embed.tawk.to https://*.tawk.to",
-    "img-src 'self' data: blob: https://*.supabase.co https://lh3.googleusercontent.com https://*.tawk.to https://*.clarity.ms https://c.bing.com https://*.google-analytics.com https://*.googletagmanager.com https://*.g.doubleclick.net https://www.google.com https://www.gstatic.com",
+    `img-src 'self' data: blob: ${siblingOrigin()} https://*.supabase.co https://lh3.googleusercontent.com https://*.tawk.to https://*.clarity.ms https://c.bing.com https://*.google-analytics.com https://*.googletagmanager.com https://*.g.doubleclick.net https://www.google.com https://www.gstatic.com`.replace('  ', ' '),
     "frame-src 'self' https://apis.google.com https://www.mercadopago.com https://www.mercadopago.com.ar https://www.youtube.com https://www.google.com https://tawk.to https://embed.tawk.to https://challenges.cloudflare.com",
     // Sentry (monitoreo de errores): los 3 hosts cubren las regiones global, EE.UU. y UE del DSN.
     "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.mercadopago.com https://*.tawk.to wss://*.tawk.to https://challenges.cloudflare.com https://*.clarity.ms https://c.bing.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://*.googletagmanager.com https://*.g.doubleclick.net https://www.google.com https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io",
@@ -78,7 +96,9 @@ function storefrontCsp() {
 function strictCsp(nonce) {
   // En desarrollo, React/Next necesitan eval para el refresco en caliente.
   const dev = isDev ? " 'unsafe-eval'" : '';
-  return buildCsp(`'self' 'nonce-${nonce}' 'strict-dynamic'${dev}`, ["script-src-attr 'none'"]);
+  // El hash permite SOLO el script de arranque del tema (src/lib/themeInit.js),
+  // que es inline y fijo, sin depender del nonce (sirve también en páginas estáticas).
+  return buildCsp(`'self' 'nonce-${nonce}' '${THEME_INIT_HASH}' 'strict-dynamic'${dev}`, ["script-src-attr 'none'"]);
 }
 
 /** Alias histórico: el panel /admin fue la primera ruta con política estricta. */

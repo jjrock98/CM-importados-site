@@ -10,6 +10,13 @@ describe('cspReport', () => {
     expect(normalizeBlocked('???')).toBe('unknown');
   });
 
+  it('del propio sitio conserva la ruta (sin query y con hashes colapsados); de terceros, no', () => {
+    const self = 'https://www.tienda.test';
+    expect(normalizeBlocked('https://www.tienda.test/_vercel/insights/script.js?x=1', self)).toBe('https://www.tienda.test/_vercel/insights/script.js');
+    expect(normalizeBlocked('https://www.tienda.test/_next/static/chunks/0a1b2c3d4e5f6a7b.js', self)).toBe('https://www.tienda.test/_next/static/chunks/:h.js');
+    expect(normalizeBlocked('https://embed.tawk.to/abc/def.js?token=SECRETO', self)).toBe('https://embed.tawk.to');
+  });
+
   it('normaliza la página: sin dominio ni query y con ids colapsados', () => {
     expect(normalizePage('https://www.mc-importados.shop/admin/pedidos?x=1')).toBe('/admin/pedidos');
     expect(normalizePage('https://x.shop/admin/pedidos/72237228-6d08-4fc0-ac2d-4dfea1a22216'))

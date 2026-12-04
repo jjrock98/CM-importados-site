@@ -101,3 +101,20 @@ describe('CSP: headers por página', () => {
     expect(r.headers).toEqual([]);
   });
 });
+
+describe('CSP: imágenes del dominio hermano (con/sin www)', () => {
+  const original = process.env.NEXT_PUBLIC_APP_URL;
+  afterEach(() => { process.env.NEXT_PUBLIC_APP_URL = original; });
+
+  it('www.tienda.test habilita también tienda.test (y al revés)', () => {
+    process.env.NEXT_PUBLIC_APP_URL = 'https://www.tienda.test';
+    expect(storefrontCsp()).toContain('img-src \'self\' data: blob: https://tienda.test ');
+    process.env.NEXT_PUBLIC_APP_URL = 'https://tienda.test';
+    expect(storefrontCsp()).toContain('https://www.tienda.test ');
+  });
+
+  it('sin URL válida no agrega nada ni deja espacios dobles', () => {
+    process.env.NEXT_PUBLIC_APP_URL = '';
+    expect(storefrontCsp()).toContain("img-src 'self' data: blob: https://*.supabase.co");
+  });
+});
