@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { Plus, Pencil, Trash2, X, Upload, Package, Search, Video, Copy, TrendingDown, FileDown } from 'lucide-react';
 import { ProductVariantsManager } from './ProductVariantsManager';
@@ -58,6 +58,9 @@ export function AdminProductsClient({ initialProducts, initialLowStockFilter }: 
   // Índice de la imagen que se está arrastrando en el modal de edición
   // (drag & drop nativo del navegador, sin librerías externas).
   const [draggedImgIndex, setDraggedImgIndex] = useState<number | null>(null);
+  // Arrastre de archivos desde la computadora (distinto del reordenamiento de miniaturas).
+  const [filesOver, setFilesOver] = useState(false);
+  const dragDepth = useRef(0);
   const [dragOverImgIndex, setDragOverImgIndex] = useState<number | null>(null);
   const supabase = createClient();
 
@@ -442,13 +445,17 @@ export function AdminProductsClient({ initialProducts, initialLowStockFilter }: 
     e.dataTransfer.setData('text/plain', String(index));
   };
   const handleImgDragOver = (index: number) => (e: React.DragEvent<HTMLDivElement>) => {
+    // Si lo que se arrastra es un archivo de la computadora (no una miniatura), lo
+    // maneja la zona de subida que contiene a las miniaturas: acá no se interviene.
+    if (draggedImgIndex === null) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
-    if (draggedImgIndex !== null && draggedImgIndex !== index) setDragOverImgIndex(index);
+    if (draggedImgIndex !== index) setDragOverImgIndex(index);
   };
   const handleImgDrop = (index: number) => (e: React.DragEvent<HTMLDivElement>) => {
+    if (draggedImgIndex === null) return; // archivo externo: lo recibe la zona de subida
     e.preventDefault();
-    if (draggedImgIndex !== null) reorderImages(draggedImgIndex, index);
+    reorderImages(draggedImgIndex, index);
     setDraggedImgIndex(null);
     setDragOverImgIndex(null);
   };
@@ -456,6 +463,61 @@ export function AdminProductsClient({ initialProducts, initialLowStockFilter }: 
     setDraggedImgIndex(null);
     setDragOverImgIndex(null);
   };
+
+  // ── Subir imágenes arrastrándolas desde la computadora ─────────────────────
+  const dragHasFiles = (e: React.DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
+
+  const onFilesDragEnter = (e: React.DragEvent) => {
+    if (!dragHasFiles(e)) return;
+    e.preventDefault();
+    dragDepth.current += 1; // dragenter/dragleave también saltan al pasar por los hijos
+    setFilesOver(true);
+  };
+  const onFilesDragOver = (e: React.DragEvent) => {
+    if (!dragHasFiles(e)) return;
+    e.preventDefault(); // sin esto el navegador no permite soltar
+    e.dataTransfer.dropEffect = 'copy';
+  };
+  const onFilesDragLeave = (e: React.DragEvent) => {
+    if (!dragHasFiles(e)) return;
+    dragDepth.current = Math.max(0, dragDepth.current - 1);
+    if (dragDepth.current === 0) setFilesOver(false);
+  };
+  const onFilesDrop = (e: React.DragEvent) => {
+    if (!dragHasFiles(e)) return;
+    e.preventDefault();
+    dragDepth.current = 0;
+    setFilesOver(false);
+    if (editorBusy) return;
+    const files = e.dataTransfer.files;
+    if (!files || files.length === 0) {
+      // Pasa al arrastrar una imagen desde una página web: el navegador manda un enlace, no el archivo.
+      toast.error('Arrastrá archivos desde tu computadora (no desde una página web)');
+      return;
+    }
+    if (!Array.from(files).some((f) => f.type.startsWith('image/'))) {
+      toast.error('Solo se pueden subir imágenes (JPG, PNG, WebP…)');
+      return;
+    }
+    startUpload(files);
+  };
+
+  // Mientras el formulario está abierto, soltar un archivo FUERA de la zona de
+  // subida haría que el navegador lo abra en la pestaña y se perdería lo cargado.
+  // Se evita; la zona de subida recibe el archivo igual (ver onFilesDrop).
+  const formOpen = editing !== null;
+  useEffect(() => {
+    if (!formOpen) return;
+    const stop = (e: DragEvent) => {
+      if (Array.from(e.dataTransfer?.types ?? []).includes('Files')) e.preventDefault();
+    };
+    window.addEventListener('dragover', stop);
+    window.addEventListener('drop', stop);
+    return () => {
+      window.removeEventListener('dragover', stop);
+      window.removeEventListener('drop', stop);
+    };
+  }, [formOpen]);
 
   const [videoInput, setVideoInput] = useState('');
   const addVideo = () => {
@@ -572,7 +634,7 @@ export function AdminProductsClient({ initialProducts, initialLowStockFilter }: 
   return (
     <div>
       <div className="flex flex-wrap gap-3 mb-3">
-        <div className="relative flex-1 min-w-[200px]">
+        <div className="relative flex-1 min-w-55">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input value={search} onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar productos…" className="input-base pl-9 py-2 text-sm" />
@@ -610,7 +672,7 @@ export function AdminProductsClient({ initialProducts, initialLowStockFilter }: 
             <tbody className="divide-y divide-border">
               {filtered.map((p) => (
                 <tr key={p.id} className="hover:bg-surface-2 transition-colors">
-                  <td className="p-2 sm:p-3 max-w-[140px] sm:max-w-none">
+                  <td className="p-2 sm:p-3 max-w-35 sm:max-w-none">
                     <div className="flex items-center gap-2 sm:gap-3">
                       <div className="relative h-9 w-9 sm:h-10 sm:w-10 overflow-hidden rounded-lg bg-surface-2 shrink-0">
                         {p.imagenes[0]
@@ -709,8 +771,21 @@ export function AdminProductsClient({ initialProducts, initialLowStockFilter }: 
             </div>
 
             <div className="p-6 space-y-5">
-              {/* Images */}
-              <div>
+              {/* Images — también se pueden arrastrar archivos desde la computadora y soltarlos acá */}
+              <div
+                className="relative rounded-xl"
+                onDragEnter={onFilesDragEnter}
+                onDragOver={onFilesDragOver}
+                onDragLeave={onFilesDragLeave}
+                onDrop={onFilesDrop}
+              >
+                {filesOver && (
+                  <div className="pointer-events-none absolute -inset-2 z-10 flex items-center justify-center rounded-xl border-2 border-dashed border-brand-400 bg-brand-500/10 backdrop-blur-[1px]">
+                    <p className="flex items-center gap-2 text-sm font-medium text-brand-600">
+                      <Upload size={16} /> Soltá las imágenes acá para subirlas
+                    </p>
+                  </div>
+                )}
                 <p className="text-xs font-medium mb-2">
                   Imágenes <span className="text-muted font-normal">(arrastrá para reordenar — la primera es la principal — tocá una para verla, recortarla o rotarla)</span>
                 </p>
@@ -750,6 +825,9 @@ export function AdminProductsClient({ initialProducts, initialLowStockFilter }: 
                     {editorBusy ? <span className="text-xs text-muted">...</span> : <Upload size={16} className="text-muted" />}
                   </label>
                 </div>
+                <p className="mb-2 hidden text-[11px] text-muted sm:block">
+                  En la computadora también podés arrastrar las fotos desde una carpeta y soltarlas en esta zona.
+                </p>
                 {(editing.imagenes?.length ?? 0) > 0 && (
                   <div className="space-y-1.5">
                     <button

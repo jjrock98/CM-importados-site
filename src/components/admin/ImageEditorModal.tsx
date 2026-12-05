@@ -1,13 +1,21 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ReactCrop, { centerCrop, makeAspectCrop, type PercentCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
-import { RotateCw, X, ZoomIn } from 'lucide-react';
+import { Crop as CropIcon, Hand, Maximize, RotateCw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 /**
  * Editor de imágenes del panel de admin: ver en grande (con zoom), recortar
  * (libre o con proporción fija) y rotar.
+ *
+ * Visor: la imagen arranca AJUSTADA a la pantalla (se ve entera, sea vertical u
+ * horizontal, chica o de 12 megapíxeles). Desde ahí se acerca con la rueda del
+ * mouse (hacia donde apunta el cursor), con los botones +/− o con el control
+ * deslizante, hasta ver el detalle real de los píxeles. Con la herramienta
+ * "Mover" se arrastra la imagen para desplazarse; con "Recortar" se arrastra
+ * para marcar la zona a conservar. El recorte se guarda en porcentajes, así que
+ * no depende del zoom con el que se haya marcado.
  *
  * Se usa en dos situaciones:
  *  - mode="new":      el admin acaba de elegir un archivo de su galería, todavía
@@ -21,9 +29,11 @@ import toast from 'react-hot-toast';
  * alcanza de sobra para el catálogo y el zoom.
  */
 
+const MIN_ZOOM = 100; // 100 = imagen ajustada a la pantalla (se ve entera)
 const MAX_SIDE = 1600;
 const JPEG_QUALITY = 0.8; // ~25-30% menos peso que 0.88, sin diferencia visible en fotos de producto
 
+type Tool = 'crop' | 'move';
 type AspectKey = 'libre' | '1:1' | '4:5' | '3:4';
 const ASPECTS: { key: AspectKey; label: string; value: number | undefined }[] = [
   { key: 'libre', label: 'Libre', value: undefined },
@@ -72,11 +82,19 @@ export function ImageEditorModal({ source, mode, title, onCancel, onConfirm, bus
   const [workUrl, setWorkUrl] = useState<string | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [rotated, setRotated] = useState(false);
-  const [zoom, setZoom] = useState(100);          // % del ancho del visor
+  const [zoom, setZoom] = useState(MIN_ZOOM);     // 100 = ajustada a la pantalla
+  const [tool, setTool] = useState<Tool>('crop');
+  const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
+  const [viewport, setViewport] = useState({ w: 0, h: 0 });
   const [aspect, setAspect] = useState<AspectKey>('libre');
   const [crop, setCrop] = useState<PercentCrop | undefined>(undefined);
   const [working, setWorking] = useState(false);
   const imgRef = useRef<HTMLImageElement | null>(null);
+  const viewerRef = useRef<HTMLDivElement | null>(null);
+  const zoomRef = useRef(MIN_ZOOM);
+  const maxZoomRef = useRef(400);
+  const anchorRef = useRef<{ fx: number; fy: number; ox: number; oy: number } | null>(null);
+  const panRef = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
 
   // Todas las object URLs creadas, para liberarlas al cerrar.
   const createdUrls = useRef<string[]>([]);
@@ -112,6 +130,105 @@ export function ImageEditorModal({ source, mode, title, onCancel, onConfirm, bus
       urls.length = 0;
     };
   }, [source, track]);
+
+  // Tamaño del visor (sin el padding de 8 px por lado).
+  useEffect(() => {
+    const el = viewerRef.current;
+    if (!el) return;
+    const measure = () => setViewport({ w: Math.max(0, el.clientWidth - 16), h: Math.max(0, el.clientHeight - 16) });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Ancho al que la imagen entra ENTERA en el visor, sin pasarse ni de ancho ni de alto.
+  const fitW = natural && viewport.w > 0 && viewport.h > 0
+    ? Math.min(viewport.w, viewport.h * (natural.w / natural.h))
+    : 0;
+  const displayW = fitW > 0 ? fitW * (zoom / 100) : undefined;
+  // El zoom máximo llega al tamaño real de los píxeles (hasta 1000 %).
+  const realZoom = natural && fitW > 0 ? (natural.w / fitW) * 100 : 400;
+  const maxZoom = Math.min(1000, Math.max(300, Math.ceil(realZoom / 50) * 50));
+  useEffect(() => { maxZoomRef.current = maxZoom; }, [maxZoom]);
+
+  /** Cambia el zoom manteniendo fijo el punto que se está mirando (el centro, o el cursor). */
+  const zoomTo = useCallback((next: number, anchor?: { ox: number; oy: number }) => {
+    const el = viewerRef.current;
+    const clamped = Math.round(Math.min(maxZoomRef.current, Math.max(MIN_ZOOM, next)));
+    if (clamped === zoomRef.current) return;
+    if (el && el.scrollWidth > 0 && el.scrollHeight > 0) {
+      const ox = anchor?.ox ?? el.clientWidth / 2;
+      const oy = anchor?.oy ?? el.clientHeight / 2;
+      anchorRef.current = {
+        fx: (el.scrollLeft + ox) / el.scrollWidth,
+        fy: (el.scrollTop + oy) / el.scrollHeight,
+        ox, oy,
+      };
+    }
+    zoomRef.current = clamped;
+    setZoom(clamped);
+  }, []);
+
+  // Después de que cambia el tamaño, se reubica el scroll para no perder el punto de vista.
+  useLayoutEffect(() => {
+    const a = anchorRef.current;
+    const el = viewerRef.current;
+    if (a && el) {
+      el.scrollLeft = a.fx * el.scrollWidth - a.ox;
+      el.scrollTop = a.fy * el.scrollHeight - a.oy;
+    }
+    anchorRef.current = null;
+  }, [zoom]);
+
+  // Rueda del mouse = zoom hacia el cursor. Se registra a mano (no passive) para
+  // poder frenar el scroll de la página mientras se acerca.
+  useEffect(() => {
+    const el = viewerRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY; // Firefox manda "líneas"
+      zoomTo(zoomRef.current * Math.exp(-dy * 0.0015), { ox: e.clientX - rect.left, oy: e.clientY - rect.top });
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [zoomTo]);
+
+  // Atajos: + acerca, − aleja, 0 ajusta a la pantalla.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+      if (e.key === '+' || e.key === '=') zoomTo(zoomRef.current * 1.25);
+      else if (e.key === '-') zoomTo(zoomRef.current / 1.25);
+      else if (e.key === '0') zoomTo(MIN_ZOOM);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [zoomTo]);
+
+  // Herramienta "Mover": arrastrar la imagen para desplazarse (con el dedo, el
+  // navegador ya desplaza solo, por eso se ignoran los toques).
+  const onPanDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = viewerRef.current;
+    if (tool !== 'move' || !el || e.pointerType === 'touch') return;
+    panRef.current = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop };
+    el.setPointerCapture(e.pointerId);
+  };
+  const onPanMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = viewerRef.current;
+    const p = panRef.current;
+    if (!el || !p) return;
+    el.scrollLeft = p.left - (e.clientX - p.x);
+    el.scrollTop = p.top - (e.clientY - p.y);
+  };
+  const onPanUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!panRef.current) return;
+    panRef.current = null;
+    viewerRef.current?.releasePointerCapture(e.pointerId);
+  };
 
   const hasCrop = !!crop && crop.width > 0.5 && crop.height > 0.5;
   const hasChanges = hasCrop || rotated;
@@ -155,6 +272,8 @@ export function ImageEditorModal({ source, mode, title, onCancel, onConfirm, bus
       setWorkUrl(track(blob));
       setRotated(true);
       setCrop(undefined); // la selección anterior ya no corresponde a la imagen girada
+      zoomRef.current = MIN_ZOOM;
+      setZoom(MIN_ZOOM);
     } catch {
       toast.error('No se pudo rotar la imagen');
     } finally {
@@ -198,12 +317,12 @@ export function ImageEditorModal({ source, mode, title, onCancel, onConfirm, bus
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-2 sm:p-4"
+      className="fixed inset-0 z-60 flex items-center justify-center bg-black/80 p-2 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Editor de imagen"
     >
-      <div className="flex max-h-[96vh] w-full max-w-3xl flex-col rounded-2xl bg-surface shadow-2xl">
+      <div className="flex max-h-[96vh] w-full max-w-4xl flex-col rounded-2xl bg-surface shadow-2xl">
         {/* Encabezado */}
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <div className="min-w-0">
@@ -217,8 +336,17 @@ export function ImageEditorModal({ source, mode, title, onCancel, onConfirm, bus
           </button>
         </div>
 
-        {/* Visor: zoom con scroll para ver el detalle; recorte encima */}
-        <div className="min-h-0 flex-1 overflow-auto bg-black/40 p-2">
+        {/* Visor: la imagen se ve entera; rueda del mouse = zoom; recorte encima */}
+        <div
+          ref={viewerRef}
+          onPointerDown={onPanDown}
+          onPointerMove={onPanMove}
+          onPointerUp={onPanUp}
+          onPointerCancel={onPanUp}
+          className={`h-[58vh] min-h-50 shrink overflow-auto bg-black/40 p-2 scrollbar-gutter-stable ${
+            tool === 'move' ? 'cursor-grab active:cursor-grabbing' : ''
+          }`}
+        >
           {loadError && (
             <p className="p-6 text-center text-sm text-red-500">
               No se pudo cargar la imagen. Probá de nuevo o subí otra.
@@ -228,42 +356,78 @@ export function ImageEditorModal({ source, mode, title, onCancel, onConfirm, bus
             <p className="p-6 text-center text-sm text-muted">Cargando imagen…</p>
           )}
           {workUrl && (
-            <div style={{ width: `${zoom}%` }} className="mx-auto">
-              <ReactCrop
-                crop={crop}
-                onChange={(_, percent) => setCrop(percent)}
-                aspect={ASPECTS.find((a) => a.key === aspect)?.value}
-                keepSelection
-                style={{ width: '100%' }}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  ref={imgRef}
-                  src={workUrl}
-                  alt="Imagen a editar"
-                  style={{ width: '100%', height: 'auto', display: 'block' }}
-                  draggable={false}
-                />
-              </ReactCrop>
+            // m-auto en un contenedor flex: centrada cuando entra, y con scroll cuando se agranda.
+            <div className="flex min-h-full min-w-full">
+              <div style={{ width: displayW ? `${displayW}px` : '100%' }} className="m-auto shrink-0">
+                <ReactCrop
+                  crop={crop}
+                  onChange={(_, percent) => setCrop(percent)}
+                  aspect={ASPECTS.find((a) => a.key === aspect)?.value}
+                  disabled={tool === 'move'}
+                  keepSelection
+                  style={{ width: '100%' }}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    ref={imgRef}
+                    src={workUrl}
+                    alt="Imagen a editar"
+                    onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+                    style={{ width: '100%', height: 'auto', display: 'block' }}
+                    draggable={false}
+                  />
+                </ReactCrop>
+              </div>
             </div>
           )}
         </div>
 
         {/* Controles */}
         <div className="space-y-3 border-t border-border px-4 py-3">
-          <div className="flex items-center gap-3">
-            <ZoomIn size={16} className="shrink-0 text-muted" />
-            <input
-              type="range"
-              min={100}
-              max={300}
-              step={10}
-              value={zoom}
-              onChange={(e) => setZoom(Number(e.target.value))}
-              className="w-full accent-brand-500"
-              aria-label="Zoom"
-            />
-            <span className="w-10 shrink-0 text-right text-[11px] text-muted">{zoom}%</span>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div className="flex min-w-55 flex-1 items-center gap-2">
+              <button type="button" onClick={() => zoomTo(zoom / 1.25)} disabled={zoom <= MIN_ZOOM || !workUrl}
+                className="rounded-lg border border-border p-1.5 hover:bg-surface-2 disabled:opacity-40" aria-label="Alejar" title="Alejar (tecla −)">
+                <ZoomOut size={14} />
+              </button>
+              <input
+                type="range"
+                min={MIN_ZOOM}
+                max={maxZoom}
+                step={5}
+                value={zoom}
+                onChange={(e) => zoomTo(Number(e.target.value))}
+                className="w-full accent-brand-500"
+                aria-label="Zoom"
+              />
+              <button type="button" onClick={() => zoomTo(zoom * 1.25)} disabled={zoom >= maxZoom || !workUrl}
+                className="rounded-lg border border-border p-1.5 hover:bg-surface-2 disabled:opacity-40" aria-label="Acercar" title="Acercar (tecla +)">
+                <ZoomIn size={14} />
+              </button>
+              <span className="w-11 shrink-0 text-right text-[11px] text-muted">{zoom}%</span>
+              <button type="button" onClick={() => zoomTo(MIN_ZOOM)} disabled={zoom === MIN_ZOOM || !workUrl}
+                className="flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs hover:bg-surface-2 disabled:opacity-40" title="Ver la imagen entera (tecla 0)">
+                <Maximize size={13} /> Ajustar
+              </button>
+            </div>
+
+            {/* Herramienta: marcar el recorte o desplazarse con la imagen agrandada */}
+            <div className="flex items-center gap-1" role="group" aria-label="Herramienta">
+              {([['crop', 'Recortar', CropIcon], ['move', 'Mover', Hand]] as const).map(([key, label, Icon]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setTool(key)}
+                  disabled={!workUrl}
+                  aria-pressed={tool === key}
+                  className={`flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs transition-colors ${
+                    tool === key ? 'border-brand-500 bg-brand-500/15 text-brand-600' : 'border-border hover:bg-surface-2'
+                  }`}
+                >
+                  <Icon size={13} /> {label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -301,7 +465,8 @@ export function ImageEditorModal({ source, mode, title, onCancel, onConfirm, bus
             )}
           </div>
           <p className="text-[11px] text-muted">
-            Arrastrá sobre la imagen para marcar la zona a conservar. Usá el zoom para ver el detalle antes de recortar.
+            Rueda del mouse: acercar o alejar. <strong>Recortar</strong>: arrastrá sobre la imagen para marcar la zona a conservar.{' '}
+            <strong>Mover</strong>: arrastrá la imagen agrandada para desplazarte.
           </p>
 
           <div className="flex flex-wrap justify-end gap-2 pt-1">
