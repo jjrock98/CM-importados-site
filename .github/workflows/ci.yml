@@ -69,7 +69,7 @@ jobs:
       # El informe de cobertura queda como archivo descargable de la ejecución
       # (Actions → la ejecución → Artifacts), sin servicios externos ni tokens.
       - name: Guardar informe de cobertura
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: success()
         with:
           name: coverage
@@ -154,7 +154,7 @@ jobs:
           PLAYWRIGHT_BASE_URL: http://localhost:3000
 
       - name: Upload E2E report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: playwright-report
