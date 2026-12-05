@@ -5,6 +5,12 @@
   "installCommand": "npm install",
   "regions": ["gru1"],
 
+  "git": {
+    "deploymentEnabled": {
+      "dependabot/**": false
+    }
+  },
+
   "headers": [
     {
       "source": "/api/webhooks/(.*)",

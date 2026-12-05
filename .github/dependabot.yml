@@ -1,6 +1,11 @@
-# Dependabot: avisa y abre solo los pedidos de actualización cuando hay
-# versiones nuevas o vulnerabilidades conocidas (Next.js publica parches de
-# seguridad todos los meses). Los de seguridad llegan apenas se publican.
+# Dependabot: avisa y abre solo los pedidos de actualización cuando hay versiones
+# nuevas. Está acotado a propósito para no llenar el repositorio de pedidos:
+#  · NO propone cambios de versión mayor (TypeScript 6→7, web-push 3→4, etc.):
+#    suelen romper el código y hay que migrarlos a mano y de a uno.
+#  · Las piezas críticas (Next.js, React, Supabase, Sentry, sharp) van en su propio
+#    pedido, para que un parche de seguridad no quede escondido en uno enorme.
+#  · Todo lo demás (mejoras menores) llega junto, una vez por semana.
+#  · Las alertas de vulnerabilidades (Dependabot alerts) llegan aparte, por GitHub.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -10,9 +15,13 @@ updates:
       day: monday
       time: "08:00"
       timezone: America/Argentina/Buenos_Aires
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 3
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
-      # Mejoras y arreglos menores juntos en un solo pedido, para revisar menos.
+      framework:
+        patterns: ["next", "react", "react-dom", "@supabase/*", "@sentry/*", "sharp"]
       minor-and-patch:
         update-types: [minor, patch]
     labels: [dependencies]
@@ -20,6 +29,9 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      actions:
+        patterns: ["*"]
     labels: [dependencies]
