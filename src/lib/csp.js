@@ -49,8 +49,11 @@ function siblingOrigin() {
   try {
     const u = new URL(process.env.NEXT_PUBLIC_APP_URL || '');
     if (u.protocol !== 'https:') return '';
-    const host = u.hostname.startsWith('www.') ? u.hostname.slice(4) : `www.${u.hostname}`;
-    return `https://${host}`;
+    const other = u.hostname.startsWith('www.') ? u.hostname.slice(4) : `www.${u.hostname}`;
+    // Los DOS: el de NEXT_PUBLIC_APP_URL y su variante. 'self' es el host que
+    // está sirviendo la página (que puede ser cualquiera de los dos), y las URLs
+    // absolutas que arma el sitio salen de NEXT_PUBLIC_APP_URL.
+    return `https://${u.hostname} https://${other}`;
   } catch {
     return '';
   }

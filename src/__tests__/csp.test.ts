@@ -106,11 +106,13 @@ describe('CSP: imágenes del dominio hermano (con/sin www)', () => {
   const original = process.env.NEXT_PUBLIC_APP_URL;
   afterEach(() => { process.env.NEXT_PUBLIC_APP_URL = original; });
 
-  it('www.tienda.test habilita también tienda.test (y al revés)', () => {
-    process.env.NEXT_PUBLIC_APP_URL = 'https://www.tienda.test';
-    expect(storefrontCsp()).toContain('img-src \'self\' data: blob: https://tienda.test ');
-    process.env.NEXT_PUBLIC_APP_URL = 'https://tienda.test';
-    expect(storefrontCsp()).toContain('https://www.tienda.test ');
+  it('habilita las dos variantes (con y sin www), sin importar cuál esté en NEXT_PUBLIC_APP_URL', () => {
+    for (const url of ['https://www.tienda.test', 'https://tienda.test']) {
+      process.env.NEXT_PUBLIC_APP_URL = url;
+      const img = storefrontCsp().split('; ').find((d: string) => d.startsWith('img-src '))!;
+      expect(img).toContain(' https://tienda.test ');
+      expect(img).toContain(' https://www.tienda.test ');
+    }
   });
 
   it('sin URL válida no agrega nada ni deja espacios dobles', () => {
