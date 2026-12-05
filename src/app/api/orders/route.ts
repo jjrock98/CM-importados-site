@@ -391,42 +391,50 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      // user siempre existe acá (se validó arriba que condicionCliente no sea null,
-      // lo que requiere estar logueado).
-      await admin.rpc('sumar_saldo_cuenta_corriente', {
+      // ── Cargo ATÓMICO con control de cupo ─────────────────────────────────
+      // El chequeo de arriba (condicionCliente) es solo un freno rápido para dar
+      // un mensaje claro: se hizo con datos leídos antes y dos pedidos en
+      // paralelo lo pasarían los dos. La validación que manda es esta RPC, que
+      // bloquea la fila del cliente (FOR UPDATE), verifica saldo + total <= límite
+      // y suma el cargo en la misma transacción. Requiere correr
+      // sql/fixes/2026-12-05_cuenta_corriente_cupo_atomico.sql.
+      // user siempre existe acá (condicionCliente solo se carga si hay login).
+      const { data: cargo, error: cargoErr } = await admin.rpc('cargar_cuenta_corriente_con_cupo', {
         p_profile_id: user!.id,
         p_monto: total,
         p_order_id: order.id,
         p_concepto: `Pedido #${String(order.id).slice(0, 8).toUpperCase()}`,
-      })
-        .then(async ({ error }) => {
-          if (error) {
-            // Fallback si el RPC no existe: update directo (menos seguro ante
-            // concurrencia, pero evita dejar el pedido en un estado raro).
-            const { data: actual } = await admin
-              .from('clientes_mayoristas')
-              .select('saldo_cuenta_corriente')
-              .eq('profile_id', user!.id)
-              .single();
-            if (actual) {
-              const nuevoSaldo = Number(actual.saldo_cuenta_corriente) + total;
-              await admin
-                .from('clientes_mayoristas')
-                .update({ saldo_cuenta_corriente: nuevoSaldo })
-                .eq('profile_id', user!.id);
-              // Best-effort: si el RPC no está (DB sin migrar), igual se
-              // intenta dejar constancia del movimiento a mano.
-              await admin.from('movimientos_cuenta_corriente').insert({
-                profile_id: user!.id,
-                tipo: 'cargo',
-                monto: total,
-                saldo_resultante: nuevoSaldo,
-                concepto: `Pedido #${String(order.id).slice(0, 8).toUpperCase()}`,
-                order_id: order.id,
-              }).then(() => {}, () => {});
-            }
-          }
-        });
+      });
+
+      if (cargoErr || !cargo?.success) {
+        // No se pudo cobrar a cuenta corriente: se deshace TODO (stock + pedido).
+        // Sin fallback manual: antes, si el RPC fallaba, se hacía un update directo
+        // sin control de cupo y el pedido quedaba pagado igual.
+        const { data: restore } = await admin.rpc('devolver_stock_seguro', { p_order_id: order.id });
+        if (!restore?.success) {
+          console.error('[orders] No se pudo devolver el stock tras fallo de cuenta corriente:', order.id, restore);
+          reportError(new Error('orders: stock sin devolver tras fallo de cuenta corriente'), 'orders', { orderId: String(order.id) });
+        }
+        await admin
+          .from('orders')
+          .update({ estado: 'cancelado', updated_at: new Date().toISOString() })
+          .eq('id', order.id);
+
+        if (cargoErr) {
+          console.error('[orders] cargar_cuenta_corriente_con_cupo falló:', cargoErr.message);
+          reportError(cargoErr, 'orders', { orderId: String(order.id) });
+          return NextResponse.json({ error: 'No se pudo registrar el pedido en tu cuenta corriente. Intentá de nuevo.' }, { status: 500 });
+        }
+
+        if (cargo?.code === 'CUPO_INSUFICIENTE') {
+          const fmt = (n: number) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 0 }).format(n);
+          return NextResponse.json(
+            { error: `Cupo de cuenta corriente insuficiente. Disponible: ${fmt(Number(cargo.disponible ?? 0))}` },
+            { status: 422 }
+          );
+        }
+        return NextResponse.json({ error: 'No tenés cuenta corriente habilitada' }, { status: 403 });
+      }
     }
     // Si metodo_pago === 'mercadopago': no se toca el stock acá — el
     // descuento definitivo ocurre en el webhook al recibir 'approved',
