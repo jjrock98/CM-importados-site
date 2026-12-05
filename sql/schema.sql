@@ -378,9 +378,8 @@ CREATE POLICY "shipping_zones_read"    ON shipping_zones FOR SELECT USING (activ
 DROP POLICY IF EXISTS "shipping_zones_admin" ON shipping_zones;
 CREATE POLICY "shipping_zones_admin"   ON shipping_zones FOR ALL USING (is_admin());
 
--- contact_messages (insert public, read admin)
+-- contact_messages (el insert lo hace /api/contact con el service role; sin INSERT anónimo, read admin)
 DROP POLICY IF EXISTS "contact_messages_insert" ON contact_messages;
-CREATE POLICY "contact_messages_insert" ON contact_messages FOR INSERT WITH CHECK (TRUE);
 DROP POLICY IF EXISTS "contact_messages_admin" ON contact_messages;
 CREATE POLICY "contact_messages_admin"  ON contact_messages FOR SELECT USING (is_admin());
 DROP POLICY IF EXISTS "contact_messages_update" ON contact_messages;
@@ -671,8 +670,7 @@ CREATE INDEX IF NOT EXISTS idx_stock_notif_product ON stock_notifications(produc
 
 ALTER TABLE stock_notifications ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Anyone can subscribe to stock notifications" ON stock_notifications;
-CREATE POLICY "Anyone can subscribe to stock notifications"
-  ON stock_notifications FOR INSERT TO anon, authenticated WITH CHECK (true);
+-- (sin INSERT anónimo: /api/stock-notify escribe con el service role)
 DROP POLICY IF EXISTS "Service role full access on stock_notifications" ON stock_notifications;
 CREATE POLICY "Service role full access on stock_notifications"
   ON stock_notifications FOR ALL TO service_role USING (true) WITH CHECK (true);
@@ -2787,9 +2785,8 @@ CREATE POLICY "shipping_zones_read"    ON shipping_zones FOR SELECT USING (activ
 DROP POLICY IF EXISTS "shipping_zones_admin" ON shipping_zones;
 CREATE POLICY "shipping_zones_admin"   ON shipping_zones FOR ALL USING (is_admin());
 
--- contact_messages (insert public, read admin)
+-- contact_messages (el insert lo hace /api/contact con el service role; sin INSERT anónimo, read admin)
 DROP POLICY IF EXISTS "contact_messages_insert" ON contact_messages;
-CREATE POLICY "contact_messages_insert" ON contact_messages FOR INSERT WITH CHECK (TRUE);
 DROP POLICY IF EXISTS "contact_messages_admin" ON contact_messages;
 CREATE POLICY "contact_messages_admin"  ON contact_messages FOR SELECT USING (is_admin());
 DROP POLICY IF EXISTS "contact_messages_update" ON contact_messages;
@@ -3080,8 +3077,7 @@ CREATE INDEX IF NOT EXISTS idx_stock_notif_product ON stock_notifications(produc
 
 ALTER TABLE stock_notifications ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Anyone can subscribe to stock notifications" ON stock_notifications;
-CREATE POLICY "Anyone can subscribe to stock notifications"
-  ON stock_notifications FOR INSERT TO anon, authenticated WITH CHECK (true);
+-- (sin INSERT anónimo: /api/stock-notify escribe con el service role)
 DROP POLICY IF EXISTS "Service role full access on stock_notifications" ON stock_notifications;
 CREATE POLICY "Service role full access on stock_notifications"
   ON stock_notifications FOR ALL TO service_role USING (true) WITH CHECK (true);

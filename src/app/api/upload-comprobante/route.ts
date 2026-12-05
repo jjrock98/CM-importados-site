@@ -9,6 +9,16 @@ import type { Order } from '@/types';
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 const MAX_SIZE = 10 * 1024 * 1024; // 10MB, igual que el bucket
 
+// Extensión del archivo guardado: sale del tipo REAL detectado por magic bytes,
+// nunca del nombre que manda el cliente (file.name se puede armar a mano con
+// "/" o ".." y terminaría dentro de la ruta de Storage).
+const EXT_POR_TIPO: Record<string, string> = {
+  'image/jpeg':      'jpg',
+  'image/png':       'png',
+  'image/webp':      'webp',
+  'application/pdf': 'pdf',
+};
+
 // ── Validación de contenido real (magic bytes) ──────────────────────
 // file.type es lo que el NAVEGADOR declara — un atacante puede armar un
 // FormData a mano y poner cualquier Content-Type sin que el archivo
@@ -191,7 +201,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const ext  = file.name.split('.').pop() ?? 'jpg';
+    const ext  = EXT_POR_TIPO[tipoReal] ?? 'bin'; // tipoReal ya está validado arriba
     const folder = order.user_id ?? 'invitados';
     const path = `${folder}/${orderId}-${Date.now()}.${ext}`;
 
