@@ -298,15 +298,22 @@ export default async function ProductoPage({ params }: Props) {
           ]}
         />
 
-        <div className="grid gap-10 lg:grid-cols-2">
+        {/*
+          grid-cols-1 es lo que arregla el desborde en el celular: sin columnas definidas, la
+          columna de la grilla toma el ancho de su contenido, y la tira de miniaturas (que no
+          se corta de línea) la ensanchaba más que la pantalla: título, descripción y foto
+          quedaban cortados y la última foto inalcanzable. grid-cols-1 = minmax(0, 1fr), y
+          min-w-0 en cada columna deja que la tira de miniaturas haga scroll en lugar de ensanchar.
+        */}
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
           {/* Gallery */}
-          <div>
+          <div className="min-w-0">
             <ProductPageClient images={p.imagenes} nombre={p.nombre} />
             <ProductVideos videos={p.videos ?? []} nombre={p.nombre} />
           </div>
 
           {/* Info */}
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             {p.destacado && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-100 px-3 py-1 text-xs font-semibold text-brand-700 dark:bg-brand-950/40 dark:text-brand-400">
                 <Star size={12} fill="currentColor" /> Producto destacado
