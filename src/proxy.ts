@@ -26,6 +26,15 @@ const STRICT_CSP_MODE = process.env.STRICT_CSP_MODE ?? process.env.ADMIN_CSP_MOD
 const TRUSTED_TYPES_MODE   = process.env.TRUSTED_TYPES_MODE ?? 'report-only';
 const TRUSTED_TYPES_SAMPLE = Math.min(1, Math.max(0, Number(process.env.TRUSTED_TYPES_SAMPLE ?? 0.05) || 0));
 
+// Sonda de 'unsafe-eval' en la tienda pública (home, catálogo, FAQ…): esas páginas
+// siguen con la política de next.config.js (que permite 'unsafe-eval' y
+// 'unsafe-inline' para no perder el caché estático). Esto NO cambia nada de lo que
+// se bloquea: manda a /api/csp-report, en report-only y solo para una parte de las
+// visitas, qué pasaría si se sacara 'unsafe-eval'. 'report-only' (default) | 'off'.
+// Se ignora en desarrollo (Next necesita eval para el refresco en caliente).
+const STORE_PROBE_MODE   = process.env.STORE_CSP_PROBE ?? 'report-only';
+const STORE_PROBE_SAMPLE = Math.min(1, Math.max(0, Number(process.env.STORE_CSP_PROBE_SAMPLE ?? 0.05) || 0));
+
 // ✅ NUEVO: timeout de inactividad implementado acá, a nivel app.
 // Originalmente la idea era usar Authentication → Sessions → "Tiempo de
 // espera de inactividad" del dashboard de Supabase, pero esa sección
@@ -283,8 +292,12 @@ export async function proxy(request: NextRequest) {
     const nonce = strictRoute && STRICT_CSP_MODE !== 'off'
       ? Buffer.from(crypto.randomUUID()).toString('base64')
       : '';
+    const storeProbe = !strictRoute
+      && process.env.NODE_ENV === 'production'
+      && STORE_PROBE_MODE === 'report-only'
+      && Math.random() < STORE_PROBE_SAMPLE;
     const { requestPolicy, headers } = buildCspHeaders({
-      strictRoute, nonce, strictMode: STRICT_CSP_MODE, ttMode,
+      strictRoute, nonce, strictMode: STRICT_CSP_MODE, ttMode, storeProbe,
     });
     if (requestPolicy) {
       request.headers.set('x-nonce', nonce);

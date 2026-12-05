@@ -86,9 +86,27 @@ function buildCsp(scriptSrc, extra = []) {
   ].join('; ');
 }
 
+/** `script-src` de la tienda pública. `allowEval=false` lo arma sin 'unsafe-eval' (ver sonda). */
+function storefrontScriptSrc(allowEval = true) {
+  return `'self'${allowEval ? " 'unsafe-eval'" : ''} 'unsafe-inline' ${SCRIPT_HOSTS.join(' ')}`;
+}
+
 /** Política de la tienda pública (headers estáticos de next.config.js). */
 function storefrontCsp() {
-  return buildCsp(`'self' 'unsafe-eval' 'unsafe-inline' ${SCRIPT_HOSTS.join(' ')}`);
+  return buildCsp(storefrontScriptSrc());
+}
+
+/**
+ * Sonda para la tienda pública: la MISMA `script-src` pero SIN 'unsafe-eval'.
+ * Solo se manda en modo report-only (nunca bloquea): el navegador avisa a
+ * /api/csp-report si algún script (Tawk, Pixel, Mercado Pago, Google…) llega a
+ * usar eval. Si después de unos días no aparece ningún aviso con "eval" en
+ * Upstash (csp:store), 'unsafe-eval' se puede sacar de storefrontCsp() sin
+ * romper nada. Va sola (sin las demás directivas) para no repetir avisos de
+ * cosas que la política real ya bloquea ni sumar ruido a la consola.
+ */
+function storefrontProbePolicy() {
+  return `script-src ${storefrontScriptSrc(false)}`;
 }
 
 /**
@@ -129,6 +147,7 @@ const TRUSTED_TYPES_DIRECTIVE = "require-trusted-types-for 'script'";
  * Arma los headers CSP de una página (lo usa proxy.ts).
  *
  *  strictMode / ttMode: 'off' | 'report-only' | 'enforce'.
+ *  storeProbe: true → en páginas públicas suma la sonda de 'unsafe-eval' (report-only).
  *   - report-only: el navegador NO bloquea; avisa a /api/csp-report.
  *   - enforce: se aplica de verdad.
  *
@@ -137,7 +156,7 @@ const TRUSTED_TYPES_DIRECTIVE = "require-trusted-types-for 'script'";
  *    REQUEST (Next.js lee de ahí el nonce para sus scripts), o null.
  *  - headers: headers de la RESPUESTA.
  */
-function buildCspHeaders({ strictRoute, nonce, strictMode, ttMode }) {
+function buildCspHeaders({ strictRoute, nonce, strictMode, ttMode, storeProbe = false }) {
   const enforce = [];
   const report = [];
   let requestPolicy = null;
@@ -148,6 +167,8 @@ function buildCspHeaders({ strictRoute, nonce, strictMode, ttMode }) {
   }
   if (ttMode === 'enforce') enforce.push(TRUSTED_TYPES_DIRECTIVE);
   else if (ttMode === 'report-only') report.push(TRUSTED_TYPES_DIRECTIVE);
+  // Sonda de 'unsafe-eval' (solo páginas públicas: las estrictas ya no lo permiten).
+  if (storeProbe && !strictRoute) report.push(storefrontProbePolicy());
 
   const headers = [];
   if (enforce.length) headers.push({ name: 'Content-Security-Policy', value: enforce.join('; ') });
@@ -161,7 +182,7 @@ function buildCspHeaders({ strictRoute, nonce, strictMode, ttMode }) {
 }
 
 module.exports = {
-  storefrontCsp, strictCsp, adminCsp,
+  storefrontCsp, storefrontProbePolicy, strictCsp, adminCsp,
   STRICT_ROUTES, isStrictRoute,
   TRUSTED_TYPES_DIRECTIVE, buildCspHeaders,
 };

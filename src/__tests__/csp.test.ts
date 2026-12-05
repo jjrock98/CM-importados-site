@@ -1,4 +1,4 @@
-import { storefrontCsp, adminCsp, strictCsp, buildCspHeaders, isStrictRoute, STRICT_ROUTES } from '@/lib/csp';
+import { storefrontCsp, storefrontProbePolicy, adminCsp, strictCsp, buildCspHeaders, isStrictRoute, STRICT_ROUTES } from '@/lib/csp';
 
 const directive = (csp: string, name: string) =>
   csp.split('; ').find((d) => d.startsWith(`${name} `)) ?? '';
@@ -118,5 +118,48 @@ describe('CSP: imágenes del dominio hermano (con/sin www)', () => {
   it('sin URL válida no agrega nada ni deja espacios dobles', () => {
     process.env.NEXT_PUBLIC_APP_URL = '';
     expect(storefrontCsp()).toContain("img-src 'self' data: blob: https://*.supabase.co");
+  });
+});
+
+describe('CSP: sonda de unsafe-eval en la tienda pública', () => {
+  it('la política real de la tienda NO cambió: sigue permitiendo eval e inline', () => {
+    const script = directive(storefrontCsp(), 'script-src');
+    expect(script).toContain("'unsafe-eval'");
+    expect(script).toContain("'unsafe-inline'");
+  });
+
+  it('la sonda es la misma script-src pero sin unsafe-eval (y sin otras directivas)', () => {
+    const probe = storefrontProbePolicy();
+    expect(probe.startsWith('script-src ')).toBe(true);
+    expect(probe).not.toContain("'unsafe-eval'");
+    expect(probe).toContain("'unsafe-inline'");
+    for (const host of ['https://sdk.mercadopago.com', 'https://embed.tawk.to', 'https://www.clarity.ms']) {
+      expect(probe).toContain(host);
+    }
+    expect(probe).not.toContain('upgrade-insecure-requests');
+    expect(probe).not.toContain(';');
+  });
+
+  it('en página pública con sonda: solo report-only, con report-uri, sin bloquear', () => {
+    const r = buildCspHeaders({ nonce: '', strictRoute: false, strictMode: 'enforce', ttMode: 'off', storeProbe: true });
+    expect(r.requestPolicy).toBeNull();
+    expect(r.headers).toHaveLength(1);
+    expect(r.headers[0].name).toBe('Content-Security-Policy-Report-Only');
+    expect(r.headers[0].value).toContain(storefrontProbePolicy());
+    expect(r.headers[0].value).toContain('report-uri /api/csp-report');
+  });
+
+  it('se combina con Trusted Types en un solo header de aviso', () => {
+    const r = buildCspHeaders({ nonce: '', strictRoute: false, strictMode: 'off', ttMode: 'report-only', storeProbe: true });
+    expect(r.headers).toHaveLength(1);
+    expect(r.headers[0].value).toContain("require-trusted-types-for 'script'");
+    expect(r.headers[0].value).toContain(storefrontProbePolicy());
+  });
+
+  it('sin sonda (default) no se agrega nada; en rutas estrictas nunca se agrega', () => {
+    expect(buildCspHeaders({ nonce: '', strictRoute: false, strictMode: 'off', ttMode: 'off' }).headers).toEqual([]);
+    const strict = buildCspHeaders({ nonce: 'N', strictRoute: true, strictMode: 'report-only', ttMode: 'off', storeProbe: true });
+    expect(strict.headers).toHaveLength(1);
+    expect(strict.headers[0].value).not.toContain(storefrontProbePolicy());
   });
 });
