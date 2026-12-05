@@ -384,6 +384,8 @@ DROP POLICY IF EXISTS "contact_messages_admin" ON contact_messages;
 CREATE POLICY "contact_messages_admin"  ON contact_messages FOR SELECT USING (is_admin());
 DROP POLICY IF EXISTS "contact_messages_update" ON contact_messages;
 CREATE POLICY "contact_messages_update" ON contact_messages FOR UPDATE USING (is_admin());
+DROP POLICY IF EXISTS "contact_messages_delete" ON contact_messages;
+CREATE POLICY "contact_messages_delete" ON contact_messages FOR DELETE USING (is_admin());
 
 -- contact_info, location_info, bank_info (read public, write admin)
 DROP POLICY IF EXISTS "contact_info_read" ON contact_info;
@@ -2791,6 +2793,8 @@ DROP POLICY IF EXISTS "contact_messages_admin" ON contact_messages;
 CREATE POLICY "contact_messages_admin"  ON contact_messages FOR SELECT USING (is_admin());
 DROP POLICY IF EXISTS "contact_messages_update" ON contact_messages;
 CREATE POLICY "contact_messages_update" ON contact_messages FOR UPDATE USING (is_admin());
+DROP POLICY IF EXISTS "contact_messages_delete" ON contact_messages;
+CREATE POLICY "contact_messages_delete" ON contact_messages FOR DELETE USING (is_admin());
 
 -- contact_info, location_info, bank_info (read public, write admin)
 DROP POLICY IF EXISTS "contact_info_read" ON contact_info;
