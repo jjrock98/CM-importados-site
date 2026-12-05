@@ -175,6 +175,17 @@ export async function proxy(request: NextRequest) {
     if (origin && origin !== request.nextUrl.origin) {
       return NextResponse.json({ error: 'Origen no permitido' }, { status: 403 });
     }
+
+    // Fetch Metadata (Sec-Fetch-Site): el navegador lo agrega solo y la página
+    // no puede falsificarlo. Un pedido que modifica datos tiene que salir de
+    // este mismo sitio ('same-origin') o de una acción directa del usuario
+    // ('none'). 'cross-site' y 'same-site' (otro subdominio) se cortan. Cubre
+    // casos donde el header Origin no viene. Sin el header (curl, servidores,
+    // navegadores muy viejos) se sigue como antes: lo cubre la autenticación.
+    const fetchSite = request.headers.get('sec-fetch-site');
+    if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none') {
+      return NextResponse.json({ error: 'Origen no permitido' }, { status: 403 });
+    }
   }
 
   // ── Bloqueo geográfico anti-fraude (solo rutas de pago/pedidos) ───────────
@@ -372,5 +383,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|api/og|api/og-photo|favicon.ico|llms\\.txt|robots\\.txt|sitemap\\.xml|manifest\\.json|sw\\.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'],
+  matcher: ['/((?!_next/static|_next/image|api/og|api/og-photo|favicon.ico|llms\\.txt|robots\\.txt|sitemap\\.xml|manifest\\.json|sw\\.js|\\.well-known|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'],
 };

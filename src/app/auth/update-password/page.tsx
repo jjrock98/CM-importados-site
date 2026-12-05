@@ -17,7 +17,7 @@ export default function UpdatePasswordPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (password.length < 8) { toast.error('La contraseña debe tener al menos 8 caracteres'); return; }
+    if (password.length < 12) { toast.error('La contraseña debe tener al menos 12 caracteres'); return; }
     if (password !== confirmPassword) { toast.error('Las contraseñas no coinciden'); return; }
 
     setLoading(true);
@@ -51,7 +51,7 @@ export default function UpdatePasswordPage() {
           <div className="relative">
             <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
             <input
-              type={showPw ? 'text' : 'password'} required minLength={8}
+              type={showPw ? 'text' : 'password'} required minLength={12}
               value={password} onChange={(e) => setPassword(e.target.value)}
               placeholder="Nueva contraseña" className="input-base pl-10 pr-10"
             />

@@ -53,20 +53,25 @@ revalida, no se limpian visitas y no se sincroniza Merchant Center).
 
 1. Cuenta gratuita en https://cron-job.org (sin tarjeta).
 2. **Job 1 — Limpieza de reservas de stock**
-   - URL: `https://www.mc-importados.shop/api/cron/cleanup-reservations?secret=TU_REVALIDATE_SECRET_TOKEN`
+   - URL: `https://www.mc-importados.shop/api/cron/cleanup-reservations`
    - Schedule: cada hora (minuto 0) · Método: GET
 3. **Job 2 — Alertas de quiebre de stock**
-   - URL: `https://www.mc-importados.shop/api/cron/stock-alerts?secret=TU_REVALIDATE_SECRET_TOKEN`
+   - URL: `https://www.mc-importados.shop/api/cron/stock-alerts`
    - Schedule: cada 10 minutos · Método: GET
-4. Reemplazá `TU_REVALIDATE_SECRET_TOKEN` por el valor real de la variable
-   `REVALIDATE_SECRET_TOKEN` de Vercel.
+4. En **cada** job, pestaña **Avanzado → Headers**, agregá este header
+   (reemplazá el valor por el real de la variable `REVALIDATE_SECRET_TOKEN` de Vercel):
+   - Nombre: `Authorization`
+   - Valor: `Bearer TU_REVALIDATE_SECRET_TOKEN`
 5. Revisá el historial de vez en cuando: tiene que dar **200 OK**.
-   - **401** → el secreto de la URL no coincide con el de Vercel.
+   - **401** → el secreto del header no coincide con el de Vercel.
    - **500** → mirar los logs de la función en Vercel (o el panel de Sentry).
 
-> Estas dos rutas solo aceptan el secreto en la URL (`?secret=`), por eso el
-> secreto queda visible en la pantalla de cron-job.org. **No compartas capturas
-> de esa pantalla.**
+> **Por qué en un header y no en la URL:** un secreto en la URL queda en los
+> registros de acceso, en el historial y en cualquier captura de pantalla. En un
+> header no. Las rutas todavía aceptan `?secret=` para no romper los jobs viejos;
+> una vez que los dos jobs usen el header, agregá en Vercel la variable
+> `CRON_ALLOW_QUERY_SECRET=false` y redeployá: el secreto en la URL deja de
+> funcionar del todo.
 
 ---
 
@@ -78,7 +83,7 @@ Hacelo si se mostró en una captura, un chat o un repositorio.
 1. Generar un valor nuevo (comando de arriba).
 2. En Vercel, reemplazar el valor de `REVALIDATE_SECRET_TOKEN` y hacer **Redeploy**.
 3. Apenas termine el deploy, editar los **dos** jobs de cron-job.org y reemplazar
-   el valor después de `secret=`.
+   el valor del header `Authorization` (`Bearer …`).
 4. Si usás `.env.local` para desarrollar, actualizarlo también.
 
 Entre el paso 2 y el 3 los jobs dan 401 unos minutos: no pasa nada, la próxima

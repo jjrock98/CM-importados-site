@@ -7,7 +7,16 @@ const securityHeaders = [
   { key: 'X-Frame-Options',         value: 'DENY' },
   { key: 'X-Content-Type-Options',  value: 'nosniff' },
   { key: 'Referrer-Policy',         value: 'strict-origin-when-cross-origin' },
-  { key: 'Permissions-Policy',      value: 'camera=(), microphone=(), geolocation=()' },
+  // Se apagan las funciones del navegador que el sitio no usa: si un script
+  // (propio o de terceros) intenta usarlas, el navegador las bloquea.
+  { key: 'Permissions-Policy',      value: [
+      'camera=()', 'microphone=()', 'geolocation=()',
+      'usb=()', 'serial=()', 'bluetooth=()', 'hid=()', 'midi=()',
+      'accelerometer=()', 'gyroscope=()', 'magnetometer=()',
+      'display-capture=()', 'idle-detection=()', 'xr-spatial-tracking=()',
+      'browsing-topics=()', 'interest-cohort=()',
+    ].join(', ') },
+  { key: 'X-Permitted-Cross-Domain-Policies', value: 'none' },
   {
     key:   'Strict-Transport-Security',
     value: 'max-age=63072000; includeSubDomains; preload',
@@ -105,6 +114,9 @@ const nextConfig = {
       { source: '/logo-ll.png',            headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=86400' }] },
       { source: '/icons/:path*',          headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=86400' }] },
       { source: '/api/webhooks/:path*', headers: [{ key: 'Cache-Control', value: 'no-store' }, ...securityHeaders] },
+      // La API devuelve datos para este sitio, no para que otros sitios las embeban
+      // (CORP). Se excluyen /api/og* (imágenes que consumen redes sociales y buscadores).
+      { source: '/api/((?!og).*)',       headers: [{ key: 'Cross-Origin-Resource-Policy', value: 'same-origin' }] },
     ];
   },
 

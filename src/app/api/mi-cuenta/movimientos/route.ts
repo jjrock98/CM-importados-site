@@ -19,6 +19,9 @@ export async function GET() {
     .order('created_at', { ascending: false })
     .limit(50);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    console.error('[api/mi-cuenta/movimientos]', error.message);
+    return NextResponse.json({ error: 'No se pudo completar la operación' }, { status: 500 });
+  }
   return NextResponse.json({ data });
 }

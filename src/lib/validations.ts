@@ -9,17 +9,24 @@ export const loginSchema = z.object({
   password: z.string().min(6, 'Mínimo 6 caracteres').max(128),
 });
 
-// ✅ FIX: contraseña nueva ahora pide 8 caracteres mínimo (antes 6, muy
-// corto — más fácil de forzar por fuerza bruta/diccionario). Solo afecta
-// cuentas nuevas: no rompe el login de nadie que ya tenga una más corta.
+// Contraseña NUEVA: 12 caracteres como mínimo y sin reglas de composición
+// (mayúsculas/símbolos obligatorios), siguiendo NIST SP 800-63B-4: lo que
+// protege es el largo y que no figure en filtraciones (ver passwordBreach.ts),
+// no los trucos tipo "P@ssw0rd". Solo afecta cuentas nuevas o cambios de
+// contraseña: no rompe el login de nadie que ya tenga una más corta.
+export const PASSWORD_MIN_LENGTH = 12;
+export const newPasswordField = z.string()
+  .min(PASSWORD_MIN_LENGTH, `Mínimo ${PASSWORD_MIN_LENGTH} caracteres`)
+  .max(128);
+
 export const registerSchema = loginSchema.extend({
   nombre:   z.string().min(2, 'Mínimo 2 caracteres').max(100),
-  password: z.string().min(8, 'Mínimo 8 caracteres').max(128),
+  password: newPasswordField,
 });
 
 export const resetPasswordSchema   = z.object({ email: z.string().email() });
 export const updatePasswordSchema  = z.object({
-  password: z.string().min(8, 'Mínimo 8 caracteres').max(128), confirmPassword: z.string(),
+  password: newPasswordField, confirmPassword: z.string(),
 }).refine((d) => d.password === d.confirmPassword, { message: 'Las contraseñas no coinciden', path: ['confirmPassword'] });
 
 export const profileSchema = z.object({

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { sendOrderExpiredEmail } from '@/lib/email';
-import { secretsMatch } from '@/lib/secureCompare';
+import { isAuthorizedCron } from '@/lib/cronAuth';
 import type { Order } from '@/types';
 import { reportError } from '@/lib/monitoring';
 
@@ -33,8 +33,7 @@ import { reportError } from '@/lib/monitoring';
  * restockear porque nunca se descontó nada.
  */
 export async function GET(req: NextRequest) {
-  const secret = req.nextUrl.searchParams.get('secret');
-  if (!secretsMatch(secret, process.env.REVALIDATE_SECRET_TOKEN)) {
+  if (!isAuthorizedCron(req)) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   }
 

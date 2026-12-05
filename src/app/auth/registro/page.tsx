@@ -40,11 +40,11 @@ const schema = z.object({
 
   password: z
     .string()
-    .min(8, 'Mínimo 8 caracteres')
+    .min(12, 'Mínimo 12 caracteres')
     .max(128, 'La contraseña es demasiado larga')
-    .refine((v) => !/^\d+$/.test(v), 'La contraseña no puede ser solo números')
-    .refine((v) => v !== v.toLowerCase() || /[0-9!@#$%^&*]/.test(v), 
-      'Usá al menos una mayúscula o un número'),
+    .refine((v) => !/^\d+$/.test(v), 'La contraseña no puede ser solo números'),
+  // Sin reglas de mayúscula/símbolo obligatorias (NIST SP 800-63B-4): protege el
+  // largo mínimo de 12 y que no figure en filtraciones (el servidor lo comprueba).
 
   confirmPassword: z.string(),
 }).refine((d) => d.password === d.confirmPassword, {

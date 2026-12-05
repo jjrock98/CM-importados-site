@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath, revalidateTag } from 'next/cache';
+import { isAuthorizedCron } from '@/lib/cronAuth';
 import { secretsMatch } from '@/lib/secureCompare';
 
 /**
@@ -27,12 +28,7 @@ import { secretsMatch } from '@/lib/secureCompare';
  * cada una comparada en tiempo constante contra su propio secreto.
  */
 function isAuthorized(req: NextRequest): boolean {
-  const querySecret = req.nextUrl.searchParams.get('secret');
-  if (secretsMatch(querySecret, process.env.REVALIDATE_SECRET_TOKEN)) return true;
-
-  const authHeader  = req.headers.get('authorization');
-  const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
-  return secretsMatch(bearerToken, process.env.CRON_SECRET);
+  return isAuthorizedCron(req);
 }
 
 export async function GET(req: NextRequest) {

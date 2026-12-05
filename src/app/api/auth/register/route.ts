@@ -3,6 +3,8 @@ import { createClient } from '@/lib/supabase/server';
 import { rateLimiters } from '@/lib/rateLimit';
 import { verifyTurnstile, getClientIp } from '@/lib/turnstile';
 import { z } from 'zod';
+import { PASSWORD_MIN_LENGTH } from '@/lib/validations';
+import { isPasswordBreached } from '@/lib/passwordBreach';
 
 /**
  * POST /api/auth/register
@@ -21,7 +23,7 @@ import { z } from 'zod';
 const schema = z.object({
   nombre:   z.string().min(2).max(100),
   email:    z.string().email().max(255).toLowerCase(),
-  password: z.string().min(8).max(128),
+  password: z.string().min(PASSWORD_MIN_LENGTH).max(128),
 });
 
 export async function POST(req: NextRequest) {
@@ -48,6 +50,14 @@ export async function POST(req: NextRequest) {
   }
   const { nombre, email, password } = parsed.data;
 
+  // Contraseña que ya apareció en filtraciones públicas: se rechaza (NIST SP 800-63B-4).
+  if (await isPasswordBreached(password)) {
+    return NextResponse.json(
+      { error: 'Esa contraseña apareció en filtraciones de datos de otros sitios. Elegí una distinta.' },
+      { status: 422 },
+    );
+  }
+
   const origin = req.nextUrl.origin;
   const supabase = await createClient();
   const { error } = await supabase.auth.signUp({
@@ -66,7 +76,9 @@ export async function POST(req: NextRequest) {
     if (error.message.includes('already registered')) {
       return NextResponse.json({ error: 'Este email ya está registrado. ¿Querés iniciar sesión?' }, { status: 409 });
     }
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    // Cualquier otro error de Supabase puede traer detalles internos: se loguea y se responde genérico.
+    console.error('[api/auth/register]', error.message);
+    return NextResponse.json({ error: 'No pudimos crear la cuenta. Intentá de nuevo en unos minutos.' }, { status: 400 });
   }
 
   return NextResponse.json({ ok: true });

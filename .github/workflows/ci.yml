@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+# Permisos mínimos: el CI solo necesita leer el código.
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -62,14 +66,21 @@ jobs:
           RESEND_FROM_EMAIL:                  test@test.com
           NEXT_PUBLIC_APP_URL:                https://localhost:3000
 
-      - name: Upload coverage
-        uses: codecov/codecov-action@v4
+      # El informe de cobertura queda como archivo descargable de la ejecución
+      # (Actions → la ejecución → Artifacts), sin servicios externos ni tokens.
+      - name: Guardar informe de cobertura
+        uses: actions/upload-artifact@v4
         if: success()
         with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          fail_ci_if_error: false
+          name: coverage
+          path: coverage/
+          retention-days: 7
+          if-no-files-found: ignore
 
   # ─── Build ────────────────────────────────────────────────────────────────
+  # Los valores de Mercado Pago y Resend son de relleno a propósito: para construir y
+  # probar el sitio alcanza con que tengan el formato correcto. Así no hace falta
+  # guardar claves reales de pagos ni de email en GitHub.
   build:
     name: Build
     runs-on: ubuntu-latest
@@ -92,10 +103,10 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL:           ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY:      ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           SUPABASE_SERVICE_ROLE_KEY:          ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          MERCADOPAGO_ACCESS_TOKEN:           ${{ secrets.MERCADOPAGO_ACCESS_TOKEN }}
-          NEXT_PUBLIC_MERCADOPAGO_PUBLIC_KEY: ${{ secrets.NEXT_PUBLIC_MERCADOPAGO_PUBLIC_KEY }}
-          RESEND_API_KEY:                     ${{ secrets.RESEND_API_KEY }}
-          RESEND_FROM_EMAIL:                  ${{ secrets.RESEND_FROM_EMAIL }}
+          MERCADOPAGO_ACCESS_TOKEN:           TEST-ci-placeholder
+          NEXT_PUBLIC_MERCADOPAGO_PUBLIC_KEY: TEST-ci-placeholder
+          RESEND_API_KEY:                     re_ci_placeholder
+          RESEND_FROM_EMAIL:                  ci@example.com
           NEXT_PUBLIC_APP_URL:                ${{ secrets.NEXT_PUBLIC_APP_URL }}
           NEXT_PUBLIC_TIENDA_NOMBRE:          ${{ secrets.NEXT_PUBLIC_TIENDA_NOMBRE }}
 
@@ -131,10 +142,10 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL:           ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY:      ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           SUPABASE_SERVICE_ROLE_KEY:          ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          MERCADOPAGO_ACCESS_TOKEN:           ${{ secrets.MERCADOPAGO_ACCESS_TOKEN }}
-          NEXT_PUBLIC_MERCADOPAGO_PUBLIC_KEY: ${{ secrets.NEXT_PUBLIC_MERCADOPAGO_PUBLIC_KEY }}
-          RESEND_API_KEY:                     ${{ secrets.RESEND_API_KEY }}
-          RESEND_FROM_EMAIL:                  ${{ secrets.RESEND_FROM_EMAIL }}
+          MERCADOPAGO_ACCESS_TOKEN:           TEST-ci-placeholder
+          NEXT_PUBLIC_MERCADOPAGO_PUBLIC_KEY: TEST-ci-placeholder
+          RESEND_API_KEY:                     re_ci_placeholder
+          RESEND_FROM_EMAIL:                  ci@example.com
           NEXT_PUBLIC_APP_URL:                http://localhost:3000
 
       - name: Run E2E tests

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { secretsMatch } from '@/lib/secureCompare';
+import { isAuthorizedCron } from '@/lib/cronAuth';
 import {
   CONTENT_LANGUAGE, FEED_LABEL, getMerchantConfig,
   insertProductInput, deleteProductInput, type MerchantProductInput,
@@ -85,12 +85,7 @@ function toProductInput(p: ProductRow, appUrl: string): MerchantProductInput | n
  *   /api/cron/sync-merchant?secret=...&dry=1   → muestra qué enviaría, sin llamar a Google
  */
 export async function GET(req: NextRequest) {
-  const authHeader = req.headers.get('authorization');
-  const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
-  const ok =
-    secretsMatch(req.nextUrl.searchParams.get('secret'), process.env.REVALIDATE_SECRET_TOKEN) ||
-    secretsMatch(bearer, process.env.CRON_SECRET);
-  if (!ok) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+  if (!isAuthorizedCron(req)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
 
   const dry = req.nextUrl.searchParams.get('dry') === '1';
   const cfg = getMerchantConfig();

@@ -18,7 +18,10 @@ export async function PATCH(req: NextRequest) {
     .update({ ...data, updated_at: new Date().toISOString() })
     .eq('id', user.id);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    console.error('[api/profile]', error.message);
+    return NextResponse.json({ error: 'No se pudo completar la operación' }, { status: 500 });
+  }
 
   return NextResponse.json({ ok: true });
 }
@@ -31,7 +34,10 @@ export async function GET(_req: NextRequest) {
   const { data: profile, error } = await supabase
     .from('profiles').select('*').eq('id', user.id).single();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    console.error('[api/profile]', error.message);
+    return NextResponse.json({ error: 'No se pudo completar la operación' }, { status: 500 });
+  }
 
   return NextResponse.json({ data: profile });
 }

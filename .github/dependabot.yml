@@ -1,0 +1,25 @@
+# Dependabot: avisa y abre solo los pedidos de actualización cuando hay
+# versiones nuevas o vulnerabilidades conocidas (Next.js publica parches de
+# seguridad todos los meses). Los de seguridad llegan apenas se publican.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "08:00"
+      timezone: America/Argentina/Buenos_Aires
+    open-pull-requests-limit: 5
+    groups:
+      # Mejoras y arreglos menores juntos en un solo pedido, para revisar menos.
+      minor-and-patch:
+        update-types: [minor, patch]
+    labels: [dependencies]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    labels: [dependencies]

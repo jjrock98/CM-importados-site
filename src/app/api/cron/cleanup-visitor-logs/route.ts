@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { secretsMatch } from '@/lib/secureCompare';
+import { isAuthorizedCron } from '@/lib/cronAuth';
 
 // Cuántos días se conservan las IP. No guardar datos personales más tiempo
 // del necesario; ajustar acá si se quiere más/menos.
@@ -13,12 +13,7 @@ const RETENTION_DAYS = 90;
  * Vercel solo) o `?secret=` para uso manual.
  */
 export async function GET(req: NextRequest) {
-  const authHeader  = req.headers.get('authorization');
-  const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
-  const ok =
-    secretsMatch(req.nextUrl.searchParams.get('secret'), process.env.REVALIDATE_SECRET_TOKEN) ||
-    secretsMatch(bearerToken, process.env.CRON_SECRET);
-  if (!ok) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+  if (!isAuthorizedCron(req)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
 
   const cutoff = new Date(Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString();
   const { error, count } = await createAdminClient()

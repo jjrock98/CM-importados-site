@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { sendAdminPushNotification } from '@/lib/webpush';
-import { secretsMatch } from '@/lib/secureCompare';
+import { isAuthorizedCron } from '@/lib/cronAuth';
 
 /**
  * ══════════════════════════════════════════════════════════════════════
@@ -24,8 +24,7 @@ import { secretsMatch } from '@/lib/secureCompare';
  * columnas nuevas a una tabla que ya es genérica para email + push.
  */
 export async function GET(req: NextRequest) {
-  const secret = req.nextUrl.searchParams.get('secret');
-  if (!secretsMatch(secret, process.env.REVALIDATE_SECRET_TOKEN)) {
+  if (!isAuthorizedCron(req)) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   }
 

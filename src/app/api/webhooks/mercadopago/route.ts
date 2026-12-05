@@ -58,16 +58,19 @@ interface MPPaymentResponse {
 function verifyMPSignature(req: NextRequest, dataId: string): boolean {
   const secret = process.env.MERCADOPAGO_WEBHOOK_SECRET;
 
-  // Si todavía no configuraste el secreto, no podemos validar.
-  // Se loguea fuerte para que sea imposible no darse cuenta, pero
-  // se permite continuar para no romper el webhook durante la
-  // migración (ver guía de configuración).
+  // Sin secreto NO se puede validar la firma. En producción se rechaza
+  // (fail-closed): antes se aceptaba cualquier notificación, y cualquiera que
+  // conociera la URL podía mandar avisos de pago falsos. Solo en desarrollo
+  // se deja pasar para poder probar sin configurar la clave.
   if (!secret) {
-    console.warn(
-      '[MP Webhook] ⚠️ MERCADOPAGO_WEBHOOK_SECRET no configurado — ' +
-      'la notificación NO está siendo verificada criptográficamente. ' +
-      'Configurá esta variable cuanto antes (ver Tus integraciones → Webhooks → Clave secreta).'
-    );
+    if (process.env.NODE_ENV === 'production') {
+      console.error(
+        '[MP Webhook] MERCADOPAGO_WEBHOOK_SECRET no configurado: se rechaza la notificación. ' +
+        'Configurá la variable (Tus integraciones → Webhooks → Clave secreta).'
+      );
+      return false;
+    }
+    console.warn('[MP Webhook] (dev) sin MERCADOPAGO_WEBHOOK_SECRET: no se verifica la firma.');
     return true;
   }
 

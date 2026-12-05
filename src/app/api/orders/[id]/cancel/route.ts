@@ -45,7 +45,10 @@ export async function POST(
     .update({ estado: 'cancelado', updated_at: new Date().toISOString() })
     .eq('id', id);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    console.error('[api/orders/cancel]', error.message);
+    return NextResponse.json({ error: 'No se pudo completar la operación' }, { status: 500 });
+  }
 
   // ✅ El cliente cancelando su propio pedido también mueve el conteo de
   // "Pendientes de pago" del dashboard — mismo motivo que en los
