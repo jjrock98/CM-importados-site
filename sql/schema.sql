@@ -326,11 +326,27 @@ ALTER TABLE bank_info        ENABLE ROW LEVEL SECURITY;
 ALTER TABLE site_settings    ENABLE ROW LEVEL SECURITY;
 
 -- Helper: is_admin
-CREATE OR REPLACE FUNCTION is_admin()
-RETURNS BOOLEAN LANGUAGE sql SECURITY DEFINER AS $$
-  SELECT EXISTS (
-    SELECT 1 FROM profiles WHERE id = auth.uid() AND rol = 'admin'
-  );
+-- is_admin(): rol admin Y (sesión con 2FA verificado, o sin ningún factor verificado).
+-- Mismo criterio que src/lib/auth/verifyAdmin.ts. Ver sql/fixes/2026-12-05_is_admin_exige_2fa.sql
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT
+    EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE id = auth.uid() AND rol = 'admin'
+    )
+    AND (
+      COALESCE(auth.jwt() ->> 'aal', 'aal1') = 'aal2'
+      OR NOT EXISTS (
+        SELECT 1 FROM auth.mfa_factors
+        WHERE user_id = auth.uid() AND status = 'verified'
+      )
+    );
 $$;
 
 -- profiles
@@ -2735,11 +2751,27 @@ ALTER TABLE bank_info        ENABLE ROW LEVEL SECURITY;
 ALTER TABLE site_settings    ENABLE ROW LEVEL SECURITY;
 
 -- Helper: is_admin
-CREATE OR REPLACE FUNCTION is_admin()
-RETURNS BOOLEAN LANGUAGE sql SECURITY DEFINER AS $$
-  SELECT EXISTS (
-    SELECT 1 FROM profiles WHERE id = auth.uid() AND rol = 'admin'
-  );
+-- is_admin(): rol admin Y (sesión con 2FA verificado, o sin ningún factor verificado).
+-- Mismo criterio que src/lib/auth/verifyAdmin.ts. Ver sql/fixes/2026-12-05_is_admin_exige_2fa.sql
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT
+    EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE id = auth.uid() AND rol = 'admin'
+    )
+    AND (
+      COALESCE(auth.jwt() ->> 'aal', 'aal1') = 'aal2'
+      OR NOT EXISTS (
+        SELECT 1 FROM auth.mfa_factors
+        WHERE user_id = auth.uid() AND status = 'verified'
+      )
+    );
 $$;
 
 -- profiles

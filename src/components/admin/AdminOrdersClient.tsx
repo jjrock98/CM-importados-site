@@ -1,6 +1,6 @@
 'use client';
 import React from 'react';
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import { formatPrice, formatDate, ORDER_STATUS_LABELS, ORDER_STATUS_COLORS } from '@/utils';
 import { PACK_CONFIG, MICRO_TERMINAL_LABELS } from '@/types';
 import type { Order, OrderEstado, MicroTerminal } from '@/types';
@@ -10,6 +10,7 @@ import {
   FileCheck, Clock, Loader2, AlertTriangle, MessageCircle,
 } from 'lucide-react';
 import { buildOrderWhatsAppLink } from '@/lib/whatsapp';
+import { MIN_SEARCH_LENGTH } from '@/lib/orderSearch';
 import { cn } from '@/utils';
 import toast from 'react-hot-toast';
 
@@ -24,6 +25,49 @@ export function AdminOrdersClient({ initialOrders }: Props) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [loading,  setLoading]  = useState<string | null>(null);
   const [comprobanteLoading, setComprobanteLoading] = useState<string | null>(null);
+
+  // ── Búsqueda en TODOS los pedidos ───────────────────────────
+  // La lista inicial trae solo los últimos 100. Cuando se escribe una búsqueda,
+  // se consulta además al servidor y los pedidos más viejos que coincidan se
+  // suman a la lista. Se guardan aparte (`remote`) para que las actualizaciones
+  // en tiempo real, que reemplazan `orders`, no los borren.
+  const [remote,    setRemote]    = useState<Order[]>([]);
+  const [searching, setSearching] = useState(false);
+
+  // Aplica un cambio a un pedido esté donde esté (lista inicial o resultados de la búsqueda).
+  const mapOrders = useCallback((fn: (o: Order) => Order) => {
+    setOrders((prev) => prev.map(fn));
+    setRemote((prev) => prev.map(fn));
+  }, []);
+
+  useEffect(() => {
+    const q = search.trim();
+    if (q.length < MIN_SEARCH_LENGTH) return;
+    const ctrl  = new AbortController();
+    const timer = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const res  = await fetch(`/api/admin/orders/search?q=${encodeURIComponent(q)}`, { signal: ctrl.signal });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error ?? 'Error');
+        setRemote(json.data ?? []);
+      } catch (e) {
+        if ((e as Error).name !== 'AbortError') toast.error('No se pudo buscar en los pedidos anteriores');
+      } finally {
+        if (!ctrl.signal.aborted) setSearching(false);
+      }
+    }, 350);
+    return () => { clearTimeout(timer); ctrl.abort(); };
+  }, [search]);
+
+  // Con la búsqueda vacía o muy corta, los resultados del servidor no se muestran.
+  const searchActive = search.trim().length >= MIN_SEARCH_LENGTH;
+  const allOrders = useMemo(() => {
+    if (!searchActive || remote.length === 0) return orders;
+    const ids = new Set(orders.map((o) => o.id));
+    return [...orders, ...remote.filter((o) => !ids.has(o.id))];
+  }, [orders, remote, searchActive]);
+  const olderFound = allOrders.length - orders.length;
 
   // ── Ver comprobante: el bucket es privado, no hay URL fija guardada.
   // Se pide una signed URL fresca (vence a los pocos minutos) cada vez.
@@ -60,8 +104,8 @@ export function AdminOrdersClient({ initialOrders }: Props) {
 
   useRealtimeOrders(handleOrdersChange);
 
-  const filtered = orders.filter((o) => {
-    if (filtroTipoVenta !== 'todos' && (o as Order & {tipo_venta?: string}).tipo_venta !== filtroTipoVenta) return false;
+  const filtered = allOrders.filter((o) => {
+    if (filtroTipoVenta !== 'todos' && o.tipo_venta !== filtroTipoVenta) return false;
     const matchFilter = filter === 'todos' || o.estado === filter;
     const matchSearch = !search ||
       o.nombre.toLowerCase().includes(search.toLowerCase()) ||
@@ -117,7 +161,7 @@ export function AdminOrdersClient({ initialOrders }: Props) {
     // restaurar stock por un rechazo/cancelación). Ahora se usa el
     // pedido real que devuelve la API, así el badge de Stock se
     // actualiza en el momento, sin necesidad de recargar la página.
-    else { setOrders((prev) => prev.map((o) => o.id === orderId ? { ...o, ...data.order } : o)); toast.success('Estado actualizado'); }
+    else { mapOrders((o) => o.id === orderId ? { ...o, ...data.order } : o); toast.success('Estado actualizado'); }
     setLoading(null);
   };
 
@@ -131,9 +175,9 @@ export function AdminOrdersClient({ initialOrders }: Props) {
     const data = await res.json();
     if (data.error) { toast.error(data.error); }
     else {
-      setOrders((prev) => prev.map((o) =>
+      mapOrders((o) =>
         o.id === orderId ? { ...o, estado: 'pagado', stock_descontado: true, comprobante_revisado: true } : o
-      ));
+      );
       toast.success('✅ Pago aprobado y stock descontado');
     }
     setLoading(null);
@@ -150,11 +194,11 @@ export function AdminOrdersClient({ initialOrders }: Props) {
     const data = await res.json();
     if (data.error) { toast.error(data.error); }
     else {
-      setOrders((prev) => prev.map((o) =>
+      mapOrders((o) =>
         o.id === rejectModal.orderId
           ? { ...o, estado: 'rechazado', comprobante_revisado: true, rejection_reason: rejectMotivo }
           : o
-      ));
+      );
       toast.success('❌ Comprobante rechazado — cliente notificado');
       setRejectModal(null);
       setRejectMotivo('');
@@ -172,9 +216,9 @@ export function AdminOrdersClient({ initialOrders }: Props) {
     const data = await res.json();
     if (data.error) { toast.error(data.error); }
     else {
-      setOrders((prev) => prev.map((o) =>
+      mapOrders((o) =>
         o.id === orderId ? { ...o, estado: 'pagado', stock_descontado: true } : o
-      ));
+      );
       toast.success('Pedido marcado como pagado y stock descontado');
     }
     setLoading(null);
@@ -239,7 +283,7 @@ export function AdminOrdersClient({ initialOrders }: Props) {
       setRetiroResult(json.data);
       setRetiroSuccess(`Retiro confirmado — entregado a ${json.retiradoPor}`);
       toast.success('Retiro confirmado ✅');
-      setOrders((prev) => prev.map((o) => (o.id === json.data.id ? { ...o, ...json.data } : o)));
+      mapOrders((o) => (o.id === json.data.id ? { ...o, ...json.data } : o));
     } finally {
       setRetiroConfirming(false);
     }
@@ -348,6 +392,13 @@ export function AdminOrdersClient({ initialOrders }: Props) {
           {ESTADOS.map((e) => <option key={e} value={e}>{ORDER_STATUS_LABELS[e]}</option>)}
         </select>
       </div>
+      {searchActive && (searching || olderFound > 0) && (
+        <p className="text-xs text-muted -mt-2" role="status">
+          {searching
+            ? 'Buscando también en los pedidos anteriores…'
+            : `Se agregaron ${olderFound} pedido${olderFound === 1 ? '' : 's'} anterior${olderFound === 1 ? '' : 'es'} a la lista.`}
+        </p>
+      )}
 
       {/* Quick filter tabs */}
       <div className="flex flex-wrap gap-2">
@@ -410,7 +461,7 @@ export function AdminOrdersClient({ initialOrders }: Props) {
 
                 <span className="text-xs text-muted hidden sm:block">{formatDate(order.created_at)}</span>
                 <span className={`badge ${ORDER_STATUS_COLORS[order.estado]}`}>{ORDER_STATUS_LABELS[order.estado]}</span>
-                {(order as Order & {tipo_venta?: string}).tipo_venta === 'minorista' && (
+                {order.tipo_venta === 'minorista' && (
                   <span className="badge bg-brand-100 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300 text-[10px]">
                     🏪 Minorista
                   </span>
@@ -447,12 +498,12 @@ export function AdminOrdersClient({ initialOrders }: Props) {
                       </p>
                     </div>
                     {/* ✅ Código de retiro — visible al admin para validar en el local */}
-                    {(order as Order & { tipo_entrega?: string; codigo_retiro?: string }).tipo_entrega === 'retiro' &&
-                      (order as Order & { codigo_retiro?: string }).codigo_retiro && (
+                    {order.tipo_entrega === 'retiro' &&
+                      order.codigo_retiro && (
                       <div>
                         <p className="text-xs text-muted mb-1">Código de retiro</p>
                         <p className="font-mono text-lg font-black tracking-widest text-green-700 dark:text-green-400">
-                          {(order as Order & { codigo_retiro?: string }).codigo_retiro}
+                          {order.codigo_retiro}
                         </p>
                       </div>
                     )}
@@ -505,10 +556,10 @@ export function AdminOrdersClient({ initialOrders }: Props) {
                             : '⏳ Pendiente'}
                       </p>
                     </div>
-                    {(order as Order & { rejection_reason?: string }).rejection_reason && (
+                    {order.rejection_reason && (
                       <div className="sm:col-span-2">
                         <p className="text-xs text-muted mb-1">Motivo de rechazo</p>
-                        <p className="text-red-600 dark:text-red-400">{(order as Order & { rejection_reason?: string }).rejection_reason}</p>
+                        <p className="text-red-600 dark:text-red-400">{order.rejection_reason}</p>
                       </div>
                     )}
                     {order.notas && (
