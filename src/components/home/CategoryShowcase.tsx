@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { AnimateIn, StaggerGrid, StaggerItem } from '@/components/common/AnimateIn';
+import { cn } from '@/utils';
 
 interface CategoryTile {
   value: string;
@@ -19,8 +20,13 @@ interface CategoryTile {
  * autoplay que se evitó acá: ver el comentario largo en la auditoría sobre
  * por qué no conviene copiar el hero en video de Prestysh tal cual).
  */
+// Columnas en escritorio según la cantidad de categorías con foto (las clases de
+// Tailwind tienen que estar escritas completas para que se generen).
+const COLUMNAS_MD: Record<number, string> = { 2: 'md:grid-cols-2', 3: 'md:grid-cols-3', 4: 'md:grid-cols-4' };
+
 export function CategoryShowcase({ items }: { items: CategoryTile[] }) {
-  if (items.length === 0) return null;
+  // Con una sola categoría no hay nada que explorar: no se muestra la sección.
+  if (items.length < 2) return null;
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-12">
@@ -31,7 +37,7 @@ export function CategoryShowcase({ items }: { items: CategoryTile[] }) {
         <h2 className="font-display text-3xl font-bold mt-1">Categorías</h2>
       </AnimateIn>
 
-      <StaggerGrid className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+      <StaggerGrid className={cn('grid grid-cols-2 gap-3 sm:gap-4', COLUMNAS_MD[Math.min(items.length, 4)])}>
         {items.map((cat) => (
           <StaggerItem key={cat.value}>
             <Link
@@ -50,7 +56,7 @@ export function CategoryShowcase({ items }: { items: CategoryTile[] }) {
               />
               {/* Scrim de abajo hacia arriba — asegura contraste del label
                   sin importar cuán clara sea la foto de fondo. */}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+              <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/10 to-transparent" />
               <span className="absolute inset-x-3 bottom-3 font-display text-base font-bold text-white sm:text-lg">
                 {cat.label}
               </span>

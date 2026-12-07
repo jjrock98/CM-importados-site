@@ -9,6 +9,9 @@ import { ProductCard } from '@/components/products/ProductCard';
 import { IntentLink } from '@/components/common/IntentLink';
 import { AnimateIn, StaggerGrid, StaggerItem } from '@/components/common/AnimateIn';
 import { HeroDecor } from '@/components/home/HeroDecor';
+import { CategoryShowcase } from '@/components/home/CategoryShowcase';
+import { HowToBuy } from '@/components/home/HowToBuy';
+import { buildCategoryTiles } from '@/lib/homeSections';
 import { ScrollToAnchor } from '@/components/common/ScrollToAnchor';
 import type { Product } from '@/types';
 import type { Metadata } from 'next';
@@ -53,7 +56,7 @@ const heroDelay = (segundos: number) => ({ '--hero-delay': `${segundos}s` }) as 
 export default async function HomePage() {
   const admin = createAdminClient();
 
-  const [{ data: destacados }, { data: rawContact }] = await Promise.all([
+  const [{ data: destacados }, { data: rawContact }, { data: categoryRows }] = await Promise.all([
     admin
       .from('products')
       .select('*')
@@ -67,9 +70,19 @@ export default async function HomePage() {
       .select('email,telefono,direccion,horario,instagram,whatsapp')
       .limit(1)
       .single(),
+    // Solo categoría + fotos (liviano): sirve para armar las baldosas de categorías.
+    admin
+      .from('products')
+      .select('categoria, imagenes')
+      .eq('activo', true)
+      .eq('venta_mayorista', true)
+      .order('destacado', { ascending: false })
+      .order('created_at', { ascending: false })
+      .limit(80),
   ]);
 
   const productList = (destacados ?? []) as Product[];
+  const categoryTiles = buildCategoryTiles((categoryRows ?? []) as { categoria: string | null; imagenes: string[] | null }[]);
   // Vitrina de la portada: fotos reales de lo que se vende, para que el visitante lo vea al instante.
   const vitrina = productList.filter((p) => p.imagenes?.[0]).slice(0, 5);
   // La sección trae primero los destacados y completa con los más nuevos hasta 8:
@@ -269,6 +282,9 @@ export default async function HomePage() {
         </StaggerGrid>
       </section>
 
+      {/* Categorías con foto: llevan al catálogo ya filtrado. */}
+      <CategoryShowcase items={categoryTiles} />
+
       {/* Vidriera — antes acá vivía el catálogo completo (búsqueda, filtros,
           paginación), duplicado casi 1:1 con /productos. Se dejó solo una
           muestra de destacados + link al catálogo completo, para no tener
@@ -309,6 +325,9 @@ export default async function HomePage() {
           </>
         )}
       </section>
+
+      {/* Cómo comprar — 3 pasos para quien llega por primera vez. */}
+      <HowToBuy />
     </>
   );
 }
