@@ -47,35 +47,37 @@ export function CategoryShowcase({ items }: { items: CategoryTile[] }) {
         {items.map((cat, i) => {
           const ancha = hayHueco && i === items.length - 1;
           return (
-          <StaggerItem key={cat.value} className={cn(ancha && 'col-span-2 md:col-span-1')}>
-            <Link
-              href={`/productos?categoria=${cat.value}`}
-              className={cn(
-                'group relative block overflow-hidden rounded-2xl bg-surface-2',
-                ancha ? 'aspect-[16/9] md:aspect-[3/4]' : 'aspect-[3/4]',
-              )}
-              aria-label={`Ver ${cat.label}`}
-            >
-              <Image
-                src={cat.image}
-                alt={cat.label}
-                fill
-                loading="lazy"
-                className="object-cover transition-transform duration-500 group-hover:scale-105"
-                sizes={ancha
-                  ? '(max-width: 767px) 100vw, 33vw'
-                  : '(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 20vw'}
-              />
-              {/* Scrim de abajo hacia arriba — asegura contraste del label
-                  sin importar cuán clara o cargada sea la foto de fondo (las
-                  fotos de proveedor suelen traer carteles y texto propio).
-                  Cubre la mitad inferior y se oscurece más donde va el nombre. */}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 via-45% to-transparent" />
-              <span className="absolute inset-x-3 bottom-3 font-display text-lg font-bold leading-tight text-white [text-shadow:0_1px_8px_rgb(0_0_0/0.7)] sm:text-xl">
-                {cat.label}
-              </span>
-            </Link>
-          </StaggerItem>
+            <StaggerItem key={cat.value} className={cn(ancha && 'col-span-2 md:col-span-1')}>
+              <Link
+                href={`/productos?categoria=${cat.value}`}
+                className={cn(
+                  'group relative block overflow-hidden rounded-2xl bg-surface-2',
+                  ancha ? 'aspect-video md:aspect-3/4' : 'aspect-3/4',
+                )}
+                aria-label={`Ver ${cat.label}`}
+              >
+                <Image
+                  src={cat.image}
+                  alt={cat.label}
+                  fill
+                  loading="lazy"
+                  className="object-cover transition-transform duration-500 group-hover:scale-105"
+                  sizes={
+                    ancha
+                      ? '(max-width: 767px) 100vw, 33vw'
+                      : '(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 20vw'
+                  }
+                />
+                {/* Scrim de abajo hacia arriba — asegura contraste del label
+                    sin importar cuán clara o cargada sea la foto de fondo (las
+                    fotos de proveedor suelen traer carteles y texto propio).
+                    Cubre la mitad inferior y se oscurece más donde va el nombre. */}
+                <div className="absolute inset-0 bg-linear-to-t from-black/85 via-black/35 via-45% to-transparent" />
+                <span className="absolute inset-x-3 bottom-3 font-display text-lg font-bold leading-tight text-white [text-shadow:0_1px_8px_rgb(0_0_0/0.7)] sm:text-xl">
+                  {cat.label}
+                </span>
+              </Link>
+            </StaggerItem>
           );
         })}
       </StaggerGrid>
