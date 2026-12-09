@@ -3,7 +3,7 @@ import { Truck, CreditCard, Store } from 'lucide-react';
 // Mismos mensajes que la portada (beneficios) y "Cómo comprar".
 const ITEMS = [
   { icon: Truck,      title: 'Envíos a todo el país',  desc: 'Coordinamos el envío con vos' },
-  { icon: CreditCard, title: 'Compra segura',          desc: 'Transferencia, efectivo o cuenta corriente' },
+  { icon: CreditCard, title: 'Compra segura',          desc: 'Transferencia, efectivo o pago contra entrega' },
   { icon: Store,      title: 'Retiro en el local',     desc: 'Con tu código de retiro' },
 ] as const;
 
