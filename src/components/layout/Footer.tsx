@@ -28,7 +28,7 @@ const LINKS_INFORMACION = [
 ] as const;
 
 // Mismas formas de pago que se muestran en la portada.
-const FORMAS_DE_PAGO = ['Transferencia', 'Efectivo', 'Cuenta corriente'] as const;
+const FORMAS_DE_PAGO = ['Transferencia', 'Efectivo', 'Pago contra entrega'] as const;
 
 function FooterLink({ href, label }: { href: string; label: string }) {
   return (
