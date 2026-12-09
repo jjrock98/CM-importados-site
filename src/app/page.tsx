@@ -267,7 +267,7 @@ export default async function HomePage() {
         <StaggerGrid className="grid grid-cols-2 gap-4 md:grid-cols-4">
           {[
             { icon: Truck,       title: 'Envíos a todo el país',  desc: 'Coordinamos el envío con vos' },
-            { icon: Shield,      title: 'Compra segura',          desc: 'Transferencia, efectivo o cuenta corriente' },
+            { icon: Shield,      title: 'Compra segura',          desc: 'Transferencia, efectivo o pago contra entrega' },
             { icon: Star,        title: 'Calzado e indumentaria importada', desc: 'Buena relación precio-calidad' },
             { icon: ShoppingBag, title: 'Venta por docena',       desc: 'Talles y colores surtidos'  },
           ].map(({ icon: Icon, title, desc }) => (
