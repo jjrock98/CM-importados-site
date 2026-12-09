@@ -34,6 +34,29 @@ describe('<CategoryShowcase />', () => {
   });
 });
 
+describe('<CategoryShowcase /> en celular (cantidad impar)', () => {
+  const link = (name: string) => screen.getByRole('link', { name });
+
+  it('con 3 categorías, la última ocupa el ancho completo para no dejar un hueco', () => {
+    render(<CategoryShowcase items={[tile('calzado', 'Calzado'), tile('pantalones', 'Pantalones'), tile('bermudas', 'Bermudas')]} />);
+    // el contenedor animado de la última baldosa abarca las 2 columnas hasta `md`
+    expect(link('Ver Bermudas').parentElement).toHaveClass('col-span-2', 'md:col-span-1');
+    expect(link('Ver Bermudas')).toHaveClass('aspect-[16/9]', 'md:aspect-[3/4]');
+    // las otras dos quedan como siempre
+    expect(link('Ver Calzado').parentElement).not.toHaveClass('col-span-2');
+    expect(link('Ver Calzado')).toHaveClass('aspect-[3/4]');
+    expect(link('Ver Pantalones').parentElement).not.toHaveClass('col-span-2');
+  });
+
+  it('con cantidad par ninguna baldosa se ensancha', () => {
+    render(<CategoryShowcase items={[tile('calzado', 'Calzado'), tile('pantalones', 'Pantalones'), tile('bermudas', 'Bermudas'), tile('remeras', 'Remeras')]} />);
+    for (const n of ['Calzado', 'Pantalones', 'Bermudas', 'Remeras']) {
+      expect(link(`Ver ${n}`).parentElement).not.toHaveClass('col-span-2');
+      expect(link(`Ver ${n}`)).toHaveClass('aspect-[3/4]');
+    }
+  });
+});
+
 describe('<HowToBuy />', () => {
   it('muestra los 3 pasos y el link a preguntas frecuentes', () => {
     render(<HowToBuy />);

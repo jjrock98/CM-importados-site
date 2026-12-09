@@ -28,8 +28,14 @@ export function CategoryShowcase({ items }: { items: CategoryTile[] }) {
   // Con una sola categoría no hay nada que explorar: no se muestra la sección.
   if (items.length < 2) return null;
 
+  // En celular la grilla es de 2 columnas: con una cantidad impar la última
+  // baldosa quedaba sola y dejaba un hueco al lado. Esa última pasa a ocupar el
+  // ancho completo (como un banner) hasta el breakpoint `md`, donde la grilla
+  // pasa a tener una columna por categoría y todas vuelven a ser iguales.
+  const hayHueco = items.length % 2 === 1;
+
   return (
-    <section className="mx-auto max-w-7xl px-4 py-12">
+    <section className="mx-auto max-w-7xl px-4 pb-10 pt-2">
       <AnimateIn className="mb-6">
         <span className="text-xs font-semibold uppercase tracking-wide text-accent-600 dark:text-accent-300">
           Explorá por tipo
@@ -38,12 +44,16 @@ export function CategoryShowcase({ items }: { items: CategoryTile[] }) {
       </AnimateIn>
 
       <StaggerGrid className={cn('grid grid-cols-2 gap-3 sm:gap-4', COLUMNAS_MD[Math.min(items.length, 4)])}>
-        {items.map((cat) => (
-          <StaggerItem key={cat.value}>
+        {items.map((cat, i) => {
+          const ancha = hayHueco && i === items.length - 1;
+          return (
+          <StaggerItem key={cat.value} className={cn(ancha && 'col-span-2 md:col-span-1')}>
             <Link
               href={`/productos?categoria=${cat.value}`}
-              className="group relative block overflow-hidden rounded-2xl bg-surface-2"
-              style={{ aspectRatio: '3/4' }}
+              className={cn(
+                'group relative block overflow-hidden rounded-2xl bg-surface-2',
+                ancha ? 'aspect-[16/9] md:aspect-[3/4]' : 'aspect-[3/4]',
+              )}
               aria-label={`Ver ${cat.label}`}
             >
               <Image
@@ -52,17 +62,22 @@ export function CategoryShowcase({ items }: { items: CategoryTile[] }) {
                 fill
                 loading="lazy"
                 className="object-cover transition-transform duration-500 group-hover:scale-105"
-                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 20vw"
+                sizes={ancha
+                  ? '(max-width: 767px) 100vw, 33vw'
+                  : '(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 20vw'}
               />
               {/* Scrim de abajo hacia arriba — asegura contraste del label
-                  sin importar cuán clara sea la foto de fondo. */}
-              <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/10 to-transparent" />
-              <span className="absolute inset-x-3 bottom-3 font-display text-base font-bold text-white sm:text-lg">
+                  sin importar cuán clara o cargada sea la foto de fondo (las
+                  fotos de proveedor suelen traer carteles y texto propio).
+                  Cubre la mitad inferior y se oscurece más donde va el nombre. */}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 via-45% to-transparent" />
+              <span className="absolute inset-x-3 bottom-3 font-display text-lg font-bold leading-tight text-white [text-shadow:0_1px_8px_rgb(0_0_0/0.7)] sm:text-xl">
                 {cat.label}
               </span>
             </Link>
           </StaggerItem>
-        ))}
+          );
+        })}
       </StaggerGrid>
     </section>
   );
