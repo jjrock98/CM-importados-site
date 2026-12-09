@@ -12,6 +12,35 @@ interface Props {
   contactInfo: ContactInfo | null;
 }
 
+// Navegación para comprar y datos legales, en columnas separadas: antes todo
+// iba mezclado bajo "Información".
+const LINKS_COMPRAR = [
+  { href: '/productos',     label: 'Catálogo completo' },
+  { href: '/pedido-rapido', label: 'Pedido rápido' },
+  { href: '/faq',           label: 'Preguntas frecuentes' },
+  { href: '/ubicacion',     label: 'Cómo llegar' },
+] as const;
+
+const LINKS_INFORMACION = [
+  { href: '/terminos',       label: 'Términos y condiciones' },
+  { href: '/politicas',      label: 'Política de privacidad' },
+  { href: '/eliminar-datos', label: 'Eliminar mis datos' },
+] as const;
+
+// Mismas formas de pago que se muestran en la portada.
+const FORMAS_DE_PAGO = ['Transferencia', 'Efectivo', 'Cuenta corriente'] as const;
+
+function FooterLink({ href, label }: { href: string; label: string }) {
+  return (
+    <li>
+      <Link href={href} className="group inline-flex items-center gap-1.5 text-white/60 transition-colors hover:text-accent-300">
+        <span className="h-1 w-1 rounded-full bg-accent-500/0 transition-colors group-hover:bg-accent-500" />
+        {label}
+      </Link>
+    </li>
+  );
+}
+
 /** Footer recibe contactInfo desde layout.tsx (leído de Supabase) */
 export function Footer({ contactInfo }: Props) {
   const tienda   = process.env.NEXT_PUBLIC_TIENDA_NOMBRE ?? 'L&L importados';
@@ -38,7 +67,7 @@ export function Footer({ contactInfo }: Props) {
       </svg>
 
       <div className="mx-auto max-w-7xl px-4 py-12">
-        <StaggerGrid className="grid gap-8 md:grid-cols-3">
+        <StaggerGrid className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
 
           {/* Marca */}
           <StaggerItem>
@@ -49,30 +78,34 @@ export function Footer({ contactInfo }: Props) {
             <p className="text-white/60 text-sm leading-relaxed">
               Venta mayorista de indumentaria importada — productos por docena. Entregas a domicilio y retiro en local.
             </p>
+            <ul className="mt-4 flex flex-wrap gap-2" aria-label="Formas de pago">
+              {FORMAS_DE_PAGO.map((forma) => (
+                <li key={forma} className="rounded-full border border-white/15 px-2.5 py-1 text-xs text-white/70">
+                  {forma}
+                </li>
+              ))}
+            </ul>
           </StaggerItem>
 
-          {/* Links */}
+          {/* Comprar */}
+          <StaggerItem>
+            <h4 className="font-semibold mb-3 text-sm uppercase tracking-wide text-white/50">
+              Comprar
+            </h4>
+            <ul className="space-y-2 text-sm">
+              {LINKS_COMPRAR.map((l) => <FooterLink key={l.href} {...l} />)}
+              {/* Solo para invitados: quien tiene cuenta usa /mis-pedidos */}
+              <GuestOrderTrackingLink />
+            </ul>
+          </StaggerItem>
+
+          {/* Información legal */}
           <StaggerItem>
             <h4 className="font-semibold mb-3 text-sm uppercase tracking-wide text-white/50">
               Información
             </h4>
             <ul className="space-y-2 text-sm">
-              {[
-                { href: '/faq',      label: 'Preguntas frecuentes' },
-                { href: '/terminos', label: 'Términos y condiciones' },
-                { href: '/politicas', label: 'Política de privacidad' },
-                { href: '/ubicacion', label: 'Cómo llegar' },
-                { href: '/eliminar-datos', label: 'Eliminar mis datos' },
-              ].map(({ href, label }) => (
-                <li key={href}>
-                  <Link href={href} className="group inline-flex items-center gap-1.5 text-white/60 transition-colors hover:text-accent-300">
-                    <span className="h-1 w-1 rounded-full bg-accent-500/0 transition-colors group-hover:bg-accent-500" />
-                    {label}
-                  </Link>
-                </li>
-              ))}
-              {/* Solo para invitados: quien tiene cuenta usa /mis-pedidos */}
-              <GuestOrderTrackingLink />
+              {LINKS_INFORMACION.map((l) => <FooterLink key={l.href} {...l} />)}
               {/* Cambiar o retirar el consentimiento de cookies */}
               <CookieSettingsLink />
             </ul>
@@ -102,7 +135,13 @@ export function Footer({ contactInfo }: Props) {
               {direccion && (
                 <li className="flex items-start gap-2">
                   <MapPin size={14} className="shrink-0 mt-0.5" />
-                  <span>{direccion}</span>
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(direccion)}`}
+                    target="_blank" rel="noopener noreferrer"
+                    className="hover:text-accent-300 transition-colors"
+                  >
+                    {direccion}
+                  </a>
                 </li>
               )}
               {horario && (
@@ -139,7 +178,7 @@ export function Footer({ contactInfo }: Props) {
 
         <div className="mt-10 border-t border-white/10 pt-6 text-center text-xs text-white/50 space-y-1">
           <p>© {new Date().getFullYear()} {tienda}. Todos los derechos reservados.</p>
-          <p>Un emprendimiento de L&L importados</p>
+          {tienda.trim().toLowerCase() !== 'l&l importados' && <p>Un emprendimiento de L&L importados</p>}
         </div>
       </div>
     </footer>

@@ -14,9 +14,11 @@ import { MobileBuyBar } from '@/components/products/MobileBuyBar';
 import { ProductWhatsAppButton } from '@/components/products/ProductWhatsAppButton';
 import { ProductShareButton } from '@/components/products/ProductShareButton';
 import { ProductReviews } from '@/components/products/ProductReviews';
+import { ProductTrustRow } from '@/components/products/ProductTrustRow';
 import { Breadcrumbs } from '@/components/common/Breadcrumbs';
 import { formatPrice, cn } from '@/utils';
-import { Package, ArrowLeft, Star } from 'lucide-react';
+import { Package, PackageX, ArrowLeft, Star, BadgePercent, Factory } from 'lucide-react';
+import { categoriaLabel } from '@/lib/categorias';
 import type { Product, ProductReview } from '@/types';
 
 interface Props { params: Promise<{ slug: string }> }
@@ -293,7 +295,7 @@ export default async function ProductoPage({ params }: Props) {
         <Breadcrumbs
           items={[
             { name: 'Inicio', url: '/' },
-            { name: 'Productos', url: '/#catalogo' },
+            { name: 'Productos', url: '/productos' },
             { name: p.nombre, url: `/productos/${p.slug}` },
           ]}
         />
@@ -320,7 +322,17 @@ export default async function ProductoPage({ params }: Props) {
               </span>
             )}
 
-            <h1 className="font-display text-3xl font-bold leading-tight">{p.nombre}</h1>
+            <div className="space-y-1.5">
+              {p.categoria && p.categoria !== 'otro' && (
+                <Link
+                  href={`/productos?categoria=${p.categoria}`}
+                  className="text-xs font-semibold uppercase tracking-wide text-accent-600 hover:underline dark:text-accent-300"
+                >
+                  {categoriaLabel(p.categoria)}
+                </Link>
+              )}
+              <h1 className="font-display text-3xl font-bold leading-tight">{p.nombre}</h1>
+            </div>
 
             {p.descripcion_corta && (
               <p className="text-lg text-muted leading-relaxed">{p.descripcion_corta}</p>
@@ -337,11 +349,15 @@ export default async function ProductoPage({ params }: Props) {
                   { label: 'Docena',       unidades: 12, precio: p.precio_docena,       maxPacks: maxDocena      },
                 ].map(({ label, unidades, precio, maxPacks }) => (
                   <div key={label} className="card p-4 text-center">
-                    <p className="text-xs text-muted mb-1">{label}</p>
+                    <p className="text-sm font-semibold">{label}</p>
                     <p className="text-xs text-muted mb-2">{unidades} unidades</p>
                     <p className="text-xl font-bold text-brand-600">{formatPrice(precio)}</p>
-                    <p className="text-xs text-muted mt-1">
-                      {maxPacks > 0 ? `Hasta ${maxPacks} packs` : '❌ Sin stock'}
+                    {/* Mismo cálculo que la tarjeta del catálogo (precio del pack ÷ unidades). */}
+                    <p className="text-xs text-muted">{formatPrice(Math.round(precio / unidades))} c/u</p>
+                    <p className={cn('mt-1.5 inline-flex items-center justify-center gap-1 text-xs', maxPacks > 0 ? 'text-muted' : 'text-red-500')}>
+                      {maxPacks > 0
+                        ? `Hasta ${maxPacks} packs`
+                        : <><PackageX size={13} aria-hidden="true" /> Sin stock</>}
                     </p>
                   </div>
                 ))}
@@ -351,7 +367,9 @@ export default async function ProductoPage({ params }: Props) {
             {/* Precio escalonado por volumen */}
             {p.venta_mayorista && p.precio_tiers?.length > 0 && (
               <div className="rounded-xl border border-brand-200 dark:border-brand-800 bg-brand-50/40 dark:bg-brand-950/10 p-4">
-                <p className="text-sm font-semibold mb-2">💰 Precio por volumen</p>
+                <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
+                  <BadgePercent size={16} className="text-brand-600" aria-hidden="true" /> Precio por volumen
+                </p>
                 <div className="space-y-1">
                   {[...p.precio_tiers].sort((a, b) => a.min_docenas - b.min_docenas).map((t) => (
                     <div key={t.min_docenas} className="flex justify-between text-sm">
@@ -360,51 +378,6 @@ export default async function ProductoPage({ params }: Props) {
                     </div>
                   ))}
                 </div>
-              </div>
-            )}
-
-            {/* Stock indicator — solo relevante para el flujo de packs (mayorista) */}
-            {p.venta_mayorista && (
-              <div className="flex items-center gap-3 text-sm">
-                <Package size={16} className="text-muted" />
-                <span className="text-muted">Stock disponible:</span>
-                <span className={`font-semibold ${
-                  p.stock_unidades === 0 ? 'text-red-500' :
-                  p.stock_unidades < 12  ? 'text-yellow-600' : 'text-green-600'}`}>
-                  {p.stock_unidades} unidades
-                </span>
-              </div>
-            )}
-
-            {/* ✅ Talles y colores orientativos — aplica a docena y media docena
-                 por igual (es una sola composición de fábrica, no cambia según
-                 el tamaño del pack). Se muestra siempre que el producto tenga
-                 venta mayorista, independientemente de si además tiene variantes
-                 cargadas para alimentar la curva automática: esta guía y el
-                 selector de talle exacto (más abajo) cumplen roles distintos. */}
-            {p.venta_mayorista && ((p.colores?.length ?? 0) > 0 || (p.talles?.length ?? 0) > 0) && (
-              <div className="rounded-xl border border-border bg-surface-2/50 p-4">
-                <p className="text-sm font-semibold mb-1">🏭 Así viene surtida de fábrica</p>
-                <p className="text-xs text-muted mb-3">
-                  Guía orientativa de los talles y colores que trae la docena y la curva de este producto.
-                  La composición viene definida de fábrica — no se puede elegir combinación exacta al comprar por pack.
-                </p>
-                {(p.colores?.length ?? 0) > 0 && (
-                  <div className="mb-3">
-                    <p className="text-xs text-muted mb-1.5">Colores</p>
-                    <div className="flex flex-wrap gap-2">
-                      {p.colores!.map((c) => <span key={c} className="badge bg-surface text-sm px-3 py-1">{c}</span>)}
-                    </div>
-                  </div>
-                )}
-                {(p.talles?.length ?? 0) > 0 && (
-                  <div>
-                    <p className="text-xs text-muted mb-1.5">Talles</p>
-                    <div className="flex flex-wrap gap-2">
-                      {p.talles!.map((t) => <span key={t} className="badge bg-surface text-sm px-3 py-1">{t}</span>)}
-                    </div>
-                  </div>
-                )}
               </div>
             )}
 
@@ -427,6 +400,56 @@ export default async function ProductoPage({ params }: Props) {
                 <ProductModalTrigger product={p} triggerLabel="Elegir pack y agregar al carrito" />
               )}
             </div>
+
+            {/* Garantías junto al botón de compra */}
+            <ProductTrustRow />
+
+            {/* Stock indicator — solo relevante para el flujo de packs (mayorista) */}
+            {p.venta_mayorista && (
+              <div className="flex items-center gap-3 text-sm">
+                <Package size={16} className="text-muted" />
+                <span className="text-muted">Stock disponible:</span>
+                <span className={`font-semibold ${
+                  p.stock_unidades === 0 ? 'text-red-500' :
+                  p.stock_unidades < 12  ? 'text-yellow-600' : 'text-green-600'}`}>
+                  {p.stock_unidades} unidades
+                </span>
+              </div>
+            )}
+
+            {/* ✅ Talles y colores orientativos — aplica a docena y media docena
+                 por igual (es una sola composición de fábrica, no cambia según
+                 el tamaño del pack). Se muestra siempre que el producto tenga
+                 venta mayorista, independientemente de si además tiene variantes
+                 cargadas para alimentar la curva automática: esta guía y el
+                 selector de talle exacto (más abajo) cumplen roles distintos. */}
+            {p.venta_mayorista && ((p.colores?.length ?? 0) > 0 || (p.talles?.length ?? 0) > 0) && (
+              <div className="rounded-xl border border-border bg-surface-2/50 p-4">
+                <p className="mb-1 flex items-center gap-1.5 text-sm font-semibold">
+                  <Factory size={16} className="text-brand-600" aria-hidden="true" /> Así viene surtida de fábrica
+                </p>
+                <p className="text-xs text-muted mb-3">
+                  Guía orientativa de los talles y colores que trae la docena y la curva de este producto.
+                  La composición viene definida de fábrica — no se puede elegir combinación exacta al comprar por pack.
+                </p>
+                {(p.colores?.length ?? 0) > 0 && (
+                  <div className="mb-3">
+                    <p className="text-xs text-muted mb-1.5">Colores</p>
+                    <div className="flex flex-wrap gap-2">
+                      {p.colores!.map((c) => <span key={c} className="badge bg-surface text-sm px-3 py-1">{c}</span>)}
+                    </div>
+                  </div>
+                )}
+                {(p.talles?.length ?? 0) > 0 && (
+                  <div>
+                    <p className="text-xs text-muted mb-1.5">Talles</p>
+                    <div className="flex flex-wrap gap-2">
+                      {p.talles!.map((t) => <span key={t} className="badge bg-surface text-sm px-3 py-1">{t}</span>)}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             <ProductWhatsAppButton
               productName={p.nombre}

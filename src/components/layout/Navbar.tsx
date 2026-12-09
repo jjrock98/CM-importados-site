@@ -11,6 +11,7 @@ import { useCartDrawerStore } from '@/hooks/useCartDrawer';
 import { isMobileOrTabletViewport } from '@/lib/viewport';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/utils';
+import { isActiveLink } from '@/lib/navigation';
 import { BrandWordmark } from '@/components/common/BrandWordmark';
 import { IntentLink } from '@/components/common/IntentLink';
 
@@ -39,6 +40,15 @@ export function Navbar() {
   // cliente ya están sincronizados.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  // Escape cierra el menú del celular y el menú de la cuenta (teclado y lectores de pantalla).
+  useEffect(() => {
+    if (!open && !userMenu) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setOpen(false); setUserMenu(false); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, userMenu]);
   const itemCount = useCartStore((s) => s.itemCount);
   const openCartDrawer = useCartDrawerStore((s) => s.open);
   const { user, profile, isAdmin, signOut, loading } = useAuth({ revalidateOnNavigate: true });
@@ -136,6 +146,9 @@ export function Navbar() {
                 <button
                   onClick={() => setUserMenu(!userMenu)}
                   className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-muted hover:bg-surface-2 transition-colors"
+                  aria-label="Mi cuenta"
+                  aria-haspopup="menu"
+                  aria-expanded={userMenu}
                 >
                   <User size={16} />
                   <span className="hidden md:block max-w-20 truncate">
@@ -164,8 +177,9 @@ export function Navbar() {
                 )}
               </div>
             ) : (
-              <IntentLink href="/auth/login" className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-muted hover:bg-surface-2 transition-colors">
-                <User size={14} /> Mi Cuenta
+              <IntentLink href="/auth/login" aria-label="Mi cuenta" className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-muted hover:bg-surface-2 transition-colors">
+                <User size={14} aria-hidden="true" />
+                <span className="hidden min-[380px]:inline">Mi Cuenta</span>
               </IntentLink>
             )}
 
@@ -173,7 +187,9 @@ export function Navbar() {
             <button
               className="rounded-lg p-2 text-muted hover:bg-surface-2 transition-colors md:hidden"
               onClick={() => setOpen(!open)}
-              aria-label="Menú"
+              aria-label={open ? 'Cerrar menú' : 'Abrir menú'}
+              aria-expanded={open}
+              aria-controls="menu-movil"
             >
               {open ? <X size={20} /> : <Menu size={20} />}
             </button>
@@ -184,36 +200,52 @@ export function Navbar() {
       {/* ── Fila de navegación ── */}
       <nav className="hidden md:block border-b border-border bg-surface-2/60">
         <ul className="mx-auto flex max-w-7xl items-center gap-6 px-4 py-2.5">
-          {links.map(({ href, label }) => (
-            <li key={href}>
-              <Link href={href} className={cn(
-                'text-sm font-medium transition-colors hover:text-brand-600',
-                pathname === href ? 'text-brand-600' : 'text-muted'
-              )}>
-                {label}
-              </Link>
-            </li>
-          ))}
+          {links.map(({ href, label }) => {
+            const activo = isActiveLink(pathname, href);
+            return (
+              <li key={href}>
+                <Link
+                  href={href}
+                  aria-current={activo ? 'page' : undefined}
+                  className={cn(
+                    'relative text-sm font-medium transition-colors hover:text-brand-600',
+                    // Barrita bajo el link activo (apoyada sobre el borde de la fila).
+                    'after:absolute after:inset-x-0 after:-bottom-2.5 after:h-0.5 after:rounded-full after:bg-brand-600 after:transition-opacity',
+                    activo ? 'text-brand-600 after:opacity-100' : 'text-muted after:opacity-0 hover:after:opacity-40',
+                  )}
+                >
+                  {label}
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       </nav>
 
       {/* Mobile menu */}
       {open && (
-        <div className="border-t border-border bg-surface px-4 pb-4 md:hidden animate-fade-in">
+        <div id="menu-movil" className="border-t border-border bg-surface px-4 pb-4 md:hidden animate-fade-in">
           <div className="mt-3">
             <SearchAutocomplete variant="mobile" onNavigate={() => setOpen(false)} />
           </div>
 
           <ul className="mt-3 space-y-1">
-            {links.map(({ href, label }) => (
-              <li key={href}>
-                <Link href={href}
-                  className="block rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-surface-2"
-                  onClick={() => setOpen(false)}>
-                  {label}
-                </Link>
-              </li>
-            ))}
+            {links.map(({ href, label }) => {
+              const activo = isActiveLink(pathname, href);
+              return (
+                <li key={href}>
+                  <Link href={href}
+                    aria-current={activo ? 'page' : undefined}
+                    className={cn(
+                      'block rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-surface-2',
+                      activo && 'bg-surface-2 text-brand-600',
+                    )}
+                    onClick={() => setOpen(false)}>
+                    {label}
+                  </Link>
+                </li>
+              );
+            })}
             {user && (
               <>
                 <li><Link href="/perfil"      className="block rounded-lg px-3 py-2.5 text-sm hover:bg-surface-2" onClick={() => setOpen(false)}>Mi perfil</Link></li>
