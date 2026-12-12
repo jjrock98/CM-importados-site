@@ -1,5 +1,6 @@
 import { requireAdminPage } from '@/lib/auth/requireAdminPage';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { fetchAllRows } from '@/lib/fetchAllRows';
 import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
@@ -21,21 +22,32 @@ export default async function AdminClientesPage() {
   const admin = createAdminClient();
 
   // Clientes registrados con stats de compras
-  const { data: clients } = await admin
-    .from('profiles')
-    .select(`
-      id, nombre, email, telefono, ciudad, rol,
-      created_at, updated_at
-    `)
-    .eq('rol', 'cliente')
-    .order('created_at', { ascending: false });
+  // De a páginas (Supabase corta cada consulta en 1000 filas sin avisar): sin esto, a
+  // partir del cliente 1001 la lista quedaba incompleta y los totales gastados, mal.
+  const { data: clients } = await fetchAllRows((from, to) =>
+    admin
+      .from('profiles')
+      .select(`
+        id, nombre, email, telefono, ciudad, rol,
+        created_at, updated_at
+      `)
+      .eq('rol', 'cliente')
+      .order('created_at', { ascending: false })
+      .order('id')
+      .range(from, to),
+  );
 
   // Órdenes por usuario (para calcular stats)
-  const { data: orderStats } = await admin
-    .from('orders')
-    .select('user_id, total, estado, created_at')
-    .not('user_id', 'is', null)
-    .not('estado', 'in', '(cancelado,rechazado)');
+  const { data: orderStats } = await fetchAllRows((from, to) =>
+    admin
+      .from('orders')
+      .select('user_id, total, estado, created_at')
+      .not('user_id', 'is', null)
+      .not('estado', 'in', '(cancelado,rechazado)')
+      .order('created_at')
+      .order('id')
+      .range(from, to),
+  );
 
   // Calcular stats por cliente
   type ClientStat = {

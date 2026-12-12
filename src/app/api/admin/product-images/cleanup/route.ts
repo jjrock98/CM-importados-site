@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdmin } from '@/lib/auth/verifyAdmin';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { fetchAllRows } from '@/lib/fetchAllRows';
 
 /**
  * Borra del storage ("products") las imágenes que ya no usa nadie.
@@ -50,19 +51,26 @@ export async function POST(req: NextRequest) {
   // ── ¿Quién más usa estas imágenes? ──────────────────────────────────────
   const inUse = new Set<string>();
 
-  const [{ data: prods, error: e1 }, { data: vars, error: e2 }, { data: snaps, error: e3 }] = await Promise.all([
-    admin.from('products').select('imagenes'),
-    admin.from('product_variants').select('imagen_url').not('imagen_url', 'is', null),
-    admin.from('order_items').select('imagen_snap').in('imagen_snap', candidates.map((c) => c.url)),
+  // Las tres búsquedas se hacen de a páginas: Supabase corta cada consulta en 1000
+  // filas sin avisar, y con la lista incompleta una foto que SÍ se usa (por ejemplo
+  // en una variante pasada la fila 1000) parecía libre y se borraba del storage.
+  const [prods, vars, snaps] = await Promise.all([
+    fetchAllRows((from, to) =>
+      admin.from('products').select('imagenes').order('id').range(from, to)),
+    fetchAllRows((from, to) =>
+      admin.from('product_variants').select('imagen_url').not('imagen_url', 'is', null).order('id').range(from, to)),
+    fetchAllRows((from, to) =>
+      admin.from('order_items').select('imagen_snap').in('imagen_snap', candidates.map((c) => c.url)).order('id').range(from, to)),
   ]);
-  // Si no se pudo verificar algo, NO se borra nada (mejor ocupar espacio que romper fotos).
-  if (e1 || e2 || e3) {
+  // Si no se pudo verificar algo (error, o hay tantas filas que la lista quedó incompleta),
+  // NO se borra nada: mejor ocupar espacio que romper fotos.
+  if (prods.error || vars.error || snaps.error || prods.truncated || vars.truncated || snaps.truncated) {
     return NextResponse.json({ error: 'No se pudo verificar el uso de las imágenes' }, { status: 500 });
   }
 
-  for (const p of prods ?? []) for (const u of (p.imagenes as string[] | null) ?? []) inUse.add(u);
-  for (const v of vars ?? []) if (v.imagen_url) inUse.add(v.imagen_url as string);
-  for (const s of snaps ?? []) if (s.imagen_snap) inUse.add(s.imagen_snap as string);
+  for (const p of prods.data) for (const u of (p.imagenes as string[] | null) ?? []) inUse.add(u);
+  for (const v of vars.data) if (v.imagen_url) inUse.add(v.imagen_url as string);
+  for (const s of snaps.data) if (s.imagen_snap) inUse.add(s.imagen_snap as string);
 
   const toDelete = candidates.filter((c) => !inUse.has(c.url));
   if (toDelete.length === 0) return NextResponse.json({ deleted: 0, kept: candidates.length });

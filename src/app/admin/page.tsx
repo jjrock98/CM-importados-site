@@ -1,5 +1,6 @@
 import { requireAdminPage } from '@/lib/auth/requireAdminPage';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { fetchAllRows } from '@/lib/fetchAllRows';
 import { SalesChart } from '@/components/admin/SalesChart';
 import { formatPrice } from '@/utils';
 import { ShoppingBag, Package, MessageSquare, TrendingUp, AlertCircle } from 'lucide-react';
@@ -21,7 +22,6 @@ export default async function AdminDashboard() {
     { count: lowStockCount },
     { count: unreadMessages },
     { data: recentOrders },
-    { data: revenueData },
     { data: chartData30d },
     { data: topProducts },
   ] = await Promise.all([
@@ -44,8 +44,10 @@ export default async function AdminDashboard() {
     // pago ya está confirmado, sin importar en qué etapa de entrega esté.
     // cancelado/rechazado/pendiente/pendiente_pago siguen excluidos, como
     // corresponde (nunca se cobraron o se revirtió el cobro).
-    admin.from('orders').select('total,created_at').in('estado', ['pagado', 'procesando', 'enviado', 'entregado']).gte('created_at', thirtyDaysAgo),
-    admin.from('orders').select('total,created_at').in('estado', ['pagado', 'procesando', 'enviado', 'entregado']).gte('created_at', thirtyDaysAgo),
+    // De a páginas: Supabase corta cada consulta en 1000 filas sin avisar, y los ingresos
+    // de 30 días saldrían menores a los reales si hubiera más pedidos que eso.
+    fetchAllRows((from, to) =>
+      admin.from('orders').select('total,created_at').in('estado', ['pagado', 'procesando', 'enviado', 'entregado']).gte('created_at', thirtyDaysAgo).order('created_at').order('id').range(from, to)),
     // ✅ FIX: antes era .select('nombre_snap,unidades').limit(200) sin
     // ningún filtro — sumaba unidades de pedidos cancelados, rechazados
     // e incluso pendientes de pago (nunca cobrados) como si fueran
@@ -83,7 +85,8 @@ export default async function AdminDashboard() {
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5);
 
-  const monthRevenue = (revenueData ?? []).reduce((acc: number, o: { total: number }) => acc + Number(o.total), 0);
+  // Mismos datos que el gráfico de 30 días: una sola consulta alcanza para los dos.
+  const monthRevenue = (chartData30d ?? []).reduce((acc: number, o: { total: number }) => acc + Number(o.total), 0);
 
   const stats = [
     { label: 'Pedidos totales',     value: totalOrders ?? 0,   icon: ShoppingBag, color: 'text-blue-500',   bg: 'bg-blue-50 dark:bg-blue-950/20' },
@@ -194,7 +197,7 @@ export default async function AdminDashboard() {
               {(recentOrders ?? []).map((o: { id: string; nombre: string; total: number; estado: string; created_at: string }) => (
                 <tr key={o.id} className="hover:bg-surface-2 transition-colors">
                   <td className="py-2.5 pr-4 font-mono text-xs text-muted hidden sm:table-cell">#{o.id.slice(0,8).toUpperCase()}</td>
-                  <td className="py-2.5 pr-4 font-medium max-w-[120px] sm:max-w-none truncate">{o.nombre}</td>
+                  <td className="py-2.5 pr-4 font-medium max-w-30 sm:max-w-none truncate">{o.nombre}</td>
                   <td className="py-2.5 pr-4 text-brand-600 font-semibold whitespace-nowrap">{formatPrice(o.total)}</td>
                   <td className="py-2.5">
                     <span className={`badge ${

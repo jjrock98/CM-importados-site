@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { checkAdmin } from '@/lib/auth/verifyAdmin';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { fetchAllRows } from '@/lib/fetchAllRows';
 
 /**
  * GET /api/admin/export-orders?desde=YYYY-MM-DD&hasta=YYYY-MM-DD&estado=todos
@@ -20,9 +21,12 @@ export async function GET(req: NextRequest) {
   const tipoVenta = searchParams.get('tipo_venta') ?? 'todos';
 
   const admin  = createAdminClient();
-  let query = admin
-    .from('orders')
-    .select(`
+  // Los pedidos se piden de a 1000: Supabase corta cada consulta en 1000 filas sin avisar,
+  // y el CSV (pensado para el contador) salía incompleto desde el pedido 1001.
+  const armarConsulta = () => {
+    let query = admin
+      .from('orders')
+      .select(`
       id, created_at, nombre, email, telefono,
       estado, metodo_pago, tipo_entrega, tipo_venta,
       subtotal, costo_envio, total,
@@ -32,15 +36,27 @@ export async function GET(req: NextRequest) {
       rejection_reason, notas,
       order_items(nombre_snap, tipo_pack, cantidad_packs, unidades, precio_unit, subtotal)
     `)
-    .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .order('id');
 
-  if (estado !== 'todos')    query = query.eq('estado', estado);
-  if (tipoVenta !== 'todos') query = query.eq('tipo_venta', tipoVenta);
-  if (desde) query = query.gte('created_at', `${desde}T00:00:00`);
-  if (hasta) query = query.lte('created_at', `${hasta}T23:59:59`);
+    if (estado !== 'todos')    query = query.eq('estado', estado);
+    if (tipoVenta !== 'todos') query = query.eq('tipo_venta', tipoVenta);
+    if (desde) query = query.gte('created_at', `${desde}T00:00:00`);
+    if (hasta) query = query.lte('created_at', `${hasta}T23:59:59`);
+    return query;
+  };
 
-  const { data: orders, error } = await query;
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  const { data: orders, error, truncated } = await fetchAllRows((from, to) => armarConsulta().range(from, to));
+  if (error) {
+    console.error('[admin/export-orders]', error.message);
+    return NextResponse.json({ error: 'No se pudo generar la exportación' }, { status: 500 });
+  }
+  if (truncated) {
+    return NextResponse.json(
+      { error: 'Hay demasiados pedidos para exportar de una sola vez. Acotá el rango de fechas.' },
+      { status: 413 },
+    );
+  }
 
   const fmt = (n: number) =>
     new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
