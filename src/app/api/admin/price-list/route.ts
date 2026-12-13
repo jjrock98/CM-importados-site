@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdmin } from '@/lib/auth/verifyAdmin';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { fetchAllRows } from '@/lib/fetchAllRows';
 import { PDFDocument, StandardFonts, rgb, PageSizes } from 'pdf-lib';
 import { formatPrice } from '@/utils';
 import type { PriceTier } from '@/types';
@@ -31,17 +32,25 @@ export async function GET(req: NextRequest) {
   const soloConStock  = req.nextUrl.searchParams.get('solo_con_stock') === 'true';
 
   const admin = createAdminClient();
-  let query = admin
-    .from('products')
-    .select('nombre, precio_media_docena, precio_docena, precio_tiers, stock_unidades, colores, talles')
-    .eq('activo', true)
-    .eq('venta_mayorista', true)
-    .order('nombre', { ascending: true });
+  // De a páginas: Supabase corta cada consulta en 1000 filas sin avisar, y la lista de
+  // precios salía sin los productos pasada la fila 1000.
+  const armarConsulta = () => {
+    let query = admin
+      .from('products')
+      .select('nombre, precio_media_docena, precio_docena, precio_tiers, stock_unidades, colores, talles')
+      .eq('activo', true)
+      .eq('venta_mayorista', true)
+      .order('nombre', { ascending: true })
+      .order('id');
+    if (soloConStock) query = query.gt('stock_unidades', 0);
+    return query;
+  };
 
-  if (soloConStock) query = query.gt('stock_unidades', 0);
-
-  const { data: products, error } = await query;
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  const { data: products, error, truncated } = await fetchAllRows((from, to) => armarConsulta().range(from, to));
+  if (error || truncated) {
+    console.error('[admin/price-list]', error?.message ?? 'lista incompleta');
+    return NextResponse.json({ error: 'No se pudo generar la lista de precios' }, { status: 500 });
+  }
 
   const filtered = (products ?? []) as unknown as RowProduct[];
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdmin } from '@/lib/auth/verifyAdmin';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { fetchAllRows } from '@/lib/fetchAllRows';
 
 function periodoActual(): string {
   const d = new Date();
@@ -34,12 +35,18 @@ export async function GET(req: NextRequest) {
   const desde = new Date(Date.UTC(y, m - 2, 1));
   const hasta = new Date(Date.UTC(y, m - 1, 1));
 
-  const { data: items } = await admin
-    .from('order_items')
-    .select('tipo_pack, cantidad_packs, orders!inner(estado, created_at)')
-    .in('orders.estado', ['pagado', 'procesando', 'enviado', 'entregado'])
-    .gte('orders.created_at', desde.toISOString())
-    .lt('orders.created_at', hasta.toISOString());
+  // De a páginas: Supabase corta cada consulta en 1000 filas sin avisar, y las docenas
+  // sugeridas del mes anterior saldrían menores a las reales con más ítems que eso.
+  const { data: items } = await fetchAllRows((from, to) =>
+    admin
+      .from('order_items')
+      .select('tipo_pack, cantidad_packs, orders!inner(estado, created_at)')
+      .in('orders.estado', ['pagado', 'procesando', 'enviado', 'entregado'])
+      .gte('orders.created_at', desde.toISOString())
+      .lt('orders.created_at', hasta.toISOString())
+      .order('id')
+      .range(from, to),
+  );
 
   const docenasSugeridas = (items ?? []).reduce((acc, it: { tipo_pack: string; cantidad_packs: number }) => {
     const equivalenteDocenas = it.tipo_pack === 'docena' ? 1 : 0.5;

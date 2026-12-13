@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { fetchAllRows } from '@/lib/fetchAllRows';
 import { isAuthorizedCron } from '@/lib/cronAuth';
 import {
   CONTENT_LANGUAGE, FEED_LABEL, getMerchantConfig,
@@ -99,11 +100,17 @@ export async function GET(req: NextRequest) {
   // Google rechaza los links, por eso acá se fija el dominio reclamado.
   const appUrl = (process.env.GOOGLE_MERCHANT_SITE_URL || 'https://www.mc-importados.shop').replace(/\/$/, '');
   const admin = createAdminClient();
-  const { data, error } = await admin
-    .from('products')
-    .select('id, nombre, slug, descripcion, descripcion_corta, imagenes, stock_unidades, precio_docena, precio_unitario, venta_minorista, categoria, colores, talles, activo');
-  if (error) {
-    console.error('[sync-merchant] no se pudieron leer los productos:', error.message);
+  // De a páginas: Supabase corta cada consulta en 1000 filas sin avisar, y los productos
+  // pasada la 1000 no llegaban nunca a Google.
+  const { data, error, truncated } = await fetchAllRows((from, to) =>
+    admin
+      .from('products')
+      .select('id, nombre, slug, descripcion, descripcion_corta, imagenes, stock_unidades, precio_docena, precio_unitario, venta_minorista, categoria, colores, talles, activo')
+      .order('id')
+      .range(from, to),
+  );
+  if (error || truncated) {
+    console.error('[sync-merchant] no se pudieron leer los productos:', error?.message ?? 'lista incompleta');
     return NextResponse.json({ error: 'No se pudieron leer los productos' }, { status: 500 });
   }
 

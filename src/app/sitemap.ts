@@ -1,5 +1,6 @@
 import { MetadataRoute } from 'next';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { fetchAllRows } from '@/lib/fetchAllRows';
 import { env } from '@/env';
 
 export const revalidate = 3600; // Re-generate every hour
@@ -23,11 +24,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let productPages: MetadataRoute.Sitemap = [];
   try {
     const admin = createAdminClient();
-    const { data: products } = await admin
-      .from('products')
-      .select('slug, updated_at')
-      .eq('activo', true)
-      .order('updated_at', { ascending: false });
+    // De a páginas: Supabase corta cada consulta en 1000 filas sin avisar, y los
+    // productos pasada la 1000 quedaban fuera del sitemap (Google no los encontraba).
+    const { data: products, error } = await fetchAllRows((from, to) =>
+      admin
+        .from('products')
+        .select('slug, updated_at')
+        .eq('activo', true)
+        .order('updated_at', { ascending: false })
+        .order('id')
+        .range(from, to),
+    );
+    if (error) console.error('[sitemap] no se pudieron leer los productos:', error.message);
 
     productPages = (products ?? []).map((p) => ({
       url:             `${appUrl}/productos/${p.slug}`,

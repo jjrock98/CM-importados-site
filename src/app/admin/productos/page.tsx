@@ -1,5 +1,6 @@
 import { requireAdminPage } from '@/lib/auth/requireAdminPage';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { fetchAllRows } from '@/lib/fetchAllRows';
 import { AdminProductsClient } from '@/components/admin/AdminProductsClient';
 import type { Product } from '@/types';
 
@@ -19,10 +20,16 @@ export default async function AdminProductosPage({ searchParams }: Props) {
   await requireAdminPage('/admin/productos');
   const { filter } = await searchParams;
   const admin = createAdminClient();
-  const { data: products } = await admin
-    .from('products')
-    .select('*')
-    .order('created_at', { ascending: false });
+  // De a páginas: Supabase corta cada consulta en 1000 filas sin avisar, y el panel no
+  // mostraba (ni dejaba editar) los productos pasada la fila 1000.
+  const { data: products } = await fetchAllRows((from, to) =>
+    admin
+      .from('products')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .order('id')
+      .range(from, to),
+  );
 
   return (
     <div className="space-y-6">

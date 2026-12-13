@@ -1,4 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/admin';
+import { fetchAllRows } from '@/lib/fetchAllRows';
 import { QuickOrderTable } from '@/components/products/QuickOrderTable';
 import type { Product } from '@/types';
 import type { Metadata } from 'next';
@@ -20,12 +21,18 @@ export const revalidate = 60;
  */
 export default async function PedidoRapidoPage() {
   const admin = createAdminClient();
-  const { data: products } = await admin
-    .from('products')
-    .select('*')
-    .eq('activo', true)
-    .eq('venta_mayorista', true)
-    .order('nombre', { ascending: true });
+  // De a páginas: Supabase corta cada consulta en 1000 filas sin avisar, y la tabla de
+  // pedido rápido quedaba sin los productos pasada la fila 1000.
+  const { data: products } = await fetchAllRows((from, to) =>
+    admin
+      .from('products')
+      .select('*')
+      .eq('activo', true)
+      .eq('venta_mayorista', true)
+      .order('nombre', { ascending: true })
+      .order('id')
+      .range(from, to),
+  );
 
   const list = (products ?? []) as Product[];
 
