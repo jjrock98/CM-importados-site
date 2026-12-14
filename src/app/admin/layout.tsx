@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { getMfaState } from '@/lib/auth/mfaState';
 import { redirect } from 'next/navigation';
 import { AdminSidebar } from '@/components/admin/AdminSidebar';
 import { AdminMobileNav } from '@/components/admin/AdminMobileNav';
@@ -19,8 +20,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // Ver comentario en middleware.ts — mismo chequeo de 2FA como defensa en
   // profundidad, por si algún día se renderiza este layout sin pasar por
   // el middleware (edge runtime distinto, testing, etc.).
-  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (aal && aal.nextLevel === 'aal2' && aal.currentLevel !== aal.nextLevel) {
+  const { hasSecondFactor, passedSecondFactor } = await getMfaState(supabase, user);
+  if (hasSecondFactor && !passedSecondFactor) {
     redirect('/auth/mfa?redirect=/admin');
   }
 

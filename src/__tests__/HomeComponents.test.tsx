@@ -41,10 +41,10 @@ describe('<CategoryShowcase /> en celular (cantidad impar)', () => {
     render(<CategoryShowcase items={[tile('calzado', 'Calzado'), tile('pantalones', 'Pantalones'), tile('bermudas', 'Bermudas')]} />);
     // el contenedor animado de la última baldosa abarca las 2 columnas hasta `md`
     expect(link('Ver Bermudas').parentElement).toHaveClass('col-span-2', 'md:col-span-1');
-    expect(link('Ver Bermudas')).toHaveClass('aspect-[16/9]', 'md:aspect-[3/4]');
+    expect(link('Ver Bermudas')).toHaveClass('aspect-video', 'md:aspect-3/4');
     // las otras dos quedan como siempre
     expect(link('Ver Calzado').parentElement).not.toHaveClass('col-span-2');
-    expect(link('Ver Calzado')).toHaveClass('aspect-[3/4]');
+    expect(link('Ver Calzado')).toHaveClass('aspect-3/4');
     expect(link('Ver Pantalones').parentElement).not.toHaveClass('col-span-2');
   });
 
@@ -52,7 +52,7 @@ describe('<CategoryShowcase /> en celular (cantidad impar)', () => {
     render(<CategoryShowcase items={[tile('calzado', 'Calzado'), tile('pantalones', 'Pantalones'), tile('bermudas', 'Bermudas'), tile('remeras', 'Remeras')]} />);
     for (const n of ['Calzado', 'Pantalones', 'Bermudas', 'Remeras']) {
       expect(link(`Ver ${n}`).parentElement).not.toHaveClass('col-span-2');
-      expect(link(`Ver ${n}`)).toHaveClass('aspect-[3/4]');
+      expect(link(`Ver ${n}`)).toHaveClass('aspect-3/4');
     }
   });
 });
@@ -65,5 +65,6 @@ describe('<HowToBuy />', () => {
     expect(screen.getByText('Pagá y confirmá')).toBeInTheDocument();
     expect(screen.getByText('Recibí o retirá')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /preguntas frecuentes/i })).toHaveAttribute('href', '/faq');
+    expect(screen.getByRole('link', { name: /guía completa/i })).toHaveAttribute('href', '/como-comprar');
   });
 });

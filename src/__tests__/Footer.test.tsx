@@ -33,6 +33,7 @@ describe('<Footer />', () => {
 
     const comprar = within(columna('Comprar'));
     expect(comprar.getByRole('link', { name: 'Catálogo completo' })).toHaveAttribute('href', '/productos');
+    expect(comprar.getByRole('link', { name: 'Cómo comprar' })).toHaveAttribute('href', '/como-comprar');
     expect(comprar.getByRole('link', { name: 'Pedido rápido' })).toHaveAttribute('href', '/pedido-rapido');
     expect(comprar.getByRole('link', { name: 'Preguntas frecuentes' })).toHaveAttribute('href', '/faq');
     expect(comprar.getByRole('link', { name: 'Cómo llegar' })).toHaveAttribute('href', '/ubicacion');

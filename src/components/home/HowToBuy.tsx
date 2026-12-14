@@ -52,7 +52,10 @@ export function HowToBuy() {
         ))}
       </StaggerGrid>
 
-      <AnimateIn className="mt-6 text-center">
+      <AnimateIn className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-center">
+        <Link href="/como-comprar" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:underline dark:text-brand-300">
+          Ver la guía completa para comprar <ArrowRight size={15} />
+        </Link>
         <Link href="/faq" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:underline dark:text-brand-300">
           ¿Tenés dudas? Mirá las preguntas frecuentes <ArrowRight size={15} />
         </Link>

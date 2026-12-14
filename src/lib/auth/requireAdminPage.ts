@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import type { User } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/server';
+import { getMfaState } from './mfaState';
 
 /**
  * Chequeo de admin + segundo factor para PÁGINAS de /admin (server components).
@@ -29,9 +30,7 @@ export async function requireAdminPage(
     .from('profiles').select('rol').eq('id', user.id).single();
   if (profile?.rol !== 'admin') redirect('/');
 
-  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  const hasSecondFactor = aal?.nextLevel === 'aal2';
-  const passedSecondFactor = aal?.currentLevel === 'aal2';
+  const { hasSecondFactor, passedSecondFactor } = await getMfaState(supabase, user);
 
   if (hasSecondFactor && !passedSecondFactor) {
     redirect(`/auth/mfa?redirect=${encodeURIComponent(fromPath)}`);

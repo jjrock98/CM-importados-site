@@ -1,5 +1,6 @@
 import type { User } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/server';
+import { getMfaState, type MfaState } from './mfaState';
 
 /**
  * Verificación de admin compartida por TODAS las rutas /api/admin/*.
@@ -12,7 +13,8 @@ import { createClient } from '@/lib/supabase/server';
  * Reglas:
  *  1. Hay sesión válida (getUser() confirma contra el servidor de Auth).
  *  2. profiles.rol === 'admin'.
- *  3. Segundo factor: si la cuenta tiene 2FA activado (nextLevel === 'aal2'),
+ *  3. Segundo factor: si la cuenta tiene 2FA activado (ver mfaState.ts: se decide
+ *     con datos del servidor, no con la cookie, que el usuario puede editar),
  *     la sesión tiene que estar en aal2. Mismo criterio que proxy.ts.
  *  4. Opcional: ADMIN_REQUIRE_MFA=true exige 2FA a TODO admin, aunque nunca
  *     lo haya activado. Dejarlo apagado hasta que cada admin lo haya
@@ -20,7 +22,7 @@ import { createClient } from '@/lib/supabase/server';
  */
 
 export type AdminCheck =
-  | { ok: true; user: User }
+  | { ok: true; user: User; mfa: MfaState }
   | { ok: false; status: 401 | 403; error: string };
 
 const REQUIRE_MFA_FOR_ALL = process.env.ADMIN_REQUIRE_MFA === 'true';
@@ -37,9 +39,8 @@ export async function checkAdmin(): Promise<AdminCheck> {
     return { ok: false, status: 403, error: 'No autorizado' };
   }
 
-  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  const hasSecondFactor = aal?.nextLevel === 'aal2';
-  const passedSecondFactor = aal?.currentLevel === 'aal2';
+  const mfa = await getMfaState(supabase, user);
+  const { hasSecondFactor, passedSecondFactor } = mfa;
 
   if (hasSecondFactor && !passedSecondFactor) {
     return { ok: false, status: 403, error: 'Se requiere verificación en dos pasos' };
@@ -48,7 +49,7 @@ export async function checkAdmin(): Promise<AdminCheck> {
     return { ok: false, status: 403, error: 'Activá la verificación en dos pasos para usar el panel' };
   }
 
-  return { ok: true, user };
+  return { ok: true, user, mfa };
 }
 
 /** Contrato histórico de las rutas: devuelve el usuario admin o null. */

@@ -3,6 +3,7 @@ import { updateSession } from '@/lib/supabase/middleware';
 import { createServerClient } from '@supabase/ssr';
 import { rateLimit } from '@/lib/rateLimit';
 import { buildCspHeaders, isStrictRoute } from '@/lib/csp';
+import { getMfaState } from '@/lib/auth/mfaState';
 
 const PROFILE_REQUIRED_ROUTES = ['/mis-pedidos', '/wishlist'];
 // ✅ /checkout no requiere perfil completo — invitados llenan los datos en el form
@@ -350,8 +351,10 @@ export async function proxy(request: NextRequest) {
     // pero todavía no pasó el segundo paso — se manda a completarlo antes
     // de mostrar cualquier dato del panel. Si el admin nunca activó 2FA,
     // currentLevel === nextLevel === 'aal1' y esto no lo afecta en nada.
-    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (aal && aal.nextLevel === 'aal2' && aal.currentLevel !== aal.nextLevel) {
+    // getMfaState() decide con datos del servidor y del token firmado, no con la cookie
+    // (que el usuario puede editar): ver src/lib/auth/mfaState.ts.
+    const mfa = await getMfaState(supabase, user);
+    if (mfa.hasSecondFactor && !mfa.passedSecondFactor) {
       const url = new URL('/auth/mfa', request.url);
       url.searchParams.set('redirect', pathname);
       return NextResponse.redirect(url);

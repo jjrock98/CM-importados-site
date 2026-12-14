@@ -16,6 +16,7 @@ interface Props {
 // iba mezclado bajo "Información".
 const LINKS_COMPRAR = [
   { href: '/productos',     label: 'Catálogo completo' },
+  { href: '/como-comprar',  label: 'Cómo comprar' },
   { href: '/pedido-rapido', label: 'Pedido rápido' },
   { href: '/faq',           label: 'Preguntas frecuentes' },
   { href: '/ubicacion',     label: 'Cómo llegar' },
@@ -28,7 +29,7 @@ const LINKS_INFORMACION = [
 ] as const;
 
 // Mismas formas de pago que se muestran en la portada.
-const FORMAS_DE_PAGO = ['Transferencia', 'Efectivo', 'Pago contra entrega'] as const;
+const FORMAS_DE_PAGO = ['Transferencia', 'Efectivo', 'Cuenta corriente'] as const;
 
 function FooterLink({ href, label }: { href: string; label: string }) {
   return (

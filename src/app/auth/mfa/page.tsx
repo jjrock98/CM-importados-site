@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { safeRedirectPath } from '@/lib/safeRedirect';
+import { listarDispositivosTotp, verificarConAlgunDispositivo, type DispositivoTotp } from '@/lib/mfaClient';
 
 /**
  * Se llega acá desde el middleware/admin layout cuando la sesión ya pasó el
@@ -13,44 +14,31 @@ import { safeRedirectPath } from '@/lib/safeRedirect';
  * necesita aal2). No es una pantalla de login nueva — el usuario ya está
  * autenticado, solo falta este paso.
  */
-// Evita que una promesa del SDK que se cuelga deje el botón en "Verificando…"
-// para siempre: a los `ms` falla con un error y se puede reintentar.
-function withTimeout<T>(promise: PromiseLike<T>, ms: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error('timeout')), ms);
-    promise.then(
-      (v) => { clearTimeout(t); resolve(v); },
-      (e) => { clearTimeout(t); reject(e); }
-    );
-  });
-}
-
 export default function MfaChallengePage() {
   const router   = useRouter();
   const params   = useSearchParams();
   const redirect = safeRedirectPath(params.get('redirect'), '/admin');
   const supabase = createClient();
 
-  const [factorId, setFactorId] = useState<string | null>(null);
+  const [dispositivos, setDispositivos] = useState<DispositivoTotp[]>([]);
   const [code,     setCode]     = useState('');
   const [loading,  setLoading]  = useState(false);
   const [ready,    setReady]    = useState(false);
 
   useEffect(() => {
-    supabase.auth.mfa.listFactors().then(({ data, error }) => {
+    listarDispositivosTotp(supabase).then(({ dispositivos: lista, error }) => {
       if (error) {
         toast.error('No se pudo cargar la verificación en dos pasos.');
         return;
       }
-      const totp = data.totp.find((f) => f.status === 'verified');
-      if (!totp) {
+      if (lista.length === 0) {
         // No debería pasar (el middleware solo manda acá si hay un factor
         // verificado exigiendo aal2), pero por las dudas no se deja a nadie
         // trabado en una pantalla sin salida.
         router.replace(redirect);
         return;
       }
-      setFactorId(totp.id);
+      setDispositivos(lista);
       setReady(true);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -58,22 +46,15 @@ export default function MfaChallengePage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!factorId || code.length !== 6 || loading) return;
+    if (dispositivos.length === 0 || code.length !== 6 || loading) return;
     setLoading(true);
     try {
-      const { data: challenge, error: challengeError } =
-        await withTimeout(supabase.auth.mfa.challenge({ factorId }), 15_000);
-      if (challengeError || !challenge) {
-        toast.error('Error al iniciar la verificación. Probá de nuevo.');
-        setLoading(false);
-        return;
-      }
-      const { error: verifyError } = await withTimeout(
-        supabase.auth.mfa.verify({ factorId, challengeId: challenge.id, code }),
-        15_000
-      );
-      if (verifyError) {
-        toast.error('Código incorrecto. Revisá tu app de autenticación.');
+      // El código se prueba con cada dispositivo registrado (teléfono principal, respaldo…).
+      const r = await verificarConAlgunDispositivo(supabase, dispositivos, code);
+      if (!r.ok) {
+        toast.error(r.motivo === 'desafio'
+          ? 'Error al iniciar la verificación. Probá de nuevo.'
+          : 'Código incorrecto. Revisá tu app de autenticación.');
         setCode('');
         setLoading(false);
         return;

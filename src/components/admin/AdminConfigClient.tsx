@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Building2, Phone, MapPin, Settings, Save, ShieldCheck } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { listarDispositivosTotp, verificarConAlgunDispositivo } from '@/lib/mfaClient';
 import type { BankInfo, ContactInfo, LocationInfo } from '@/types';
 import toast from 'react-hot-toast';
 
@@ -36,17 +37,19 @@ export function AdminConfigClient({ initialBank, initialContact, initialLocation
   // app de autenticación. El servidor lo vuelve a comprobar (no se puede saltear).
   const confirmar2fa = async () => {
     const supabase = createClient();
-    const { data, error } = await supabase.auth.mfa.listFactors();
+    const { dispositivos, error } = await listarDispositivosTotp(supabase);
     if (error) throw new Error('No se pudo comprobar la verificación en dos pasos.');
-    const factor = data.totp.find((f) => f.status === 'verified');
-    if (!factor) {
+    if (dispositivos.length === 0) {
       throw new Error('Para cambiar datos bancarios primero activá la verificación en dos pasos (2FA) en el recuadro de arriba.');
     }
     if (!/^\d{6}$/.test(code)) throw new Error('Ingresá el código de 6 dígitos de tu app de autenticación.');
-    const { data: ch, error: e1 } = await supabase.auth.mfa.challenge({ factorId: factor.id });
-    if (e1 || !ch) throw new Error('No se pudo iniciar la verificación. Probá de nuevo.');
-    const { error: e2 } = await supabase.auth.mfa.verify({ factorId: factor.id, challengeId: ch.id, code });
-    if (e2) throw new Error('Código incorrecto. Revisá tu app de autenticación.');
+    // Sirve el código de cualquiera de los dispositivos registrados.
+    const r = await verificarConAlgunDispositivo(supabase, dispositivos, code);
+    if (!r.ok) {
+      throw new Error(r.motivo === 'desafio'
+        ? 'No se pudo iniciar la verificación. Probá de nuevo.'
+        : 'Código incorrecto. Revisá tu app de autenticación.');
+    }
   };
 
   const saveBank = async () => {
